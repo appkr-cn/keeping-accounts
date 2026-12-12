@@ -1,0 +1,29 @@
+{
+  "name": "来上亿笔",
+  "appid": "",
+  "description": "来上亿笔 · 个人记账工作台",
+  "versionName": "0.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "wxc3836c77df75fbd4",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true,
+      "postcss": true,
+      "ignoreUploadUnusedFiles": true
+    },
+    "usingComponents": true,
+    "cloudfunctionRoot": "cloudfunctions/",
+    "lazyCodeLoading": "requiredComponents",
+    "permission": {},
+    "optimization": {
+      "subPackages": true
+    }
+  },
+  "vueVersion": "3",
+  "uniStatistics": {
+    "enable": false
+  }
+}

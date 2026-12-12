@@ -1,0 +1,40 @@
+# 依赖
+node_modules/
+
+# 构建产物与缓存
+dist/
+out/
+target/
+build/
+coverage/
+*.bak
+
+# 本地数据与日志
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# 本地配置与密钥（真实值勿提交；示例见 config.local.example.js）
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets.*
+src/config.local.js
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 临时设计预览稿（非源码）
+category-chart-preview.html
+
+# 部署配置（含服务器地址），不入库；模板见母版 _shipkit/deploy/host.example.json
+deploy/host.json

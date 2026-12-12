@@ -1,0 +1,56 @@
+/* uni-app 全局设计令牌（自动注入到各组件）。
+   颜色 / 文字色 / 圆角 / 字号 / 间距 / 控件尺寸只取这里，组件内不写死数值；新增令牌先入本文件。 */
+
+// 文字
+$text-main: #181818;   // 主文字
+$text-sub: #6a6a6a;    // 次要文字
+$text-muted: #9aa5b1;  // 弱提示文字
+
+// 中性背景与线条
+$bg: #f5f6f8;
+$card: #ffffff;
+$line: #f1f3f5;
+$line-soft: #f7f8fa;
+
+// 语义色（强调色占比控制在约 10%）
+$brand: #10b981;      // 主强调 / 收入
+$income: #10b981;
+$expense: #fa5151;     // 支出
+
+// 圆角
+$radius-card: 24rpx;
+$radius-pill: 999rpx;
+$radius-chip: 16rpx;
+
+// 卡片内边距
+$pad-card: 28rpx;
+$pad-card-lg: 32rpx;
+
+// 字号阶梯（rpx，按 750 设计稿）
+$fs-caption: 22rpx;    // 弱提示 / 标签
+$fs-sub: 24rpx;        // 副信息、账户名
+$fs-body: 28rpx;       // 正文、菜名、记录标题
+$fs-action: 30rpx;      // 按钮文字、金额
+$fs-title: 32rpx;      // 卡片标题、分组标题
+$fs-nav: 40rpx;        // 导航 / 品牌标题
+$fs-stat: 40rpx;       // 统计数字、月度金额
+$fs-card-amount: 44rpx; // 卡债大金额
+$fs-balance: 64rpx;    // 总余额
+
+// 间距节奏（rpx）
+$sp-1: 8rpx;
+$sp-2: 12rpx;
+$sp-3: 16rpx;
+$sp-4: 20rpx;
+$sp-5: 24rpx;
+$sp-6: 28rpx;
+$sp-7: 32rpx;
+
+// 控件尺寸
+$btn-h: 72rpx;
+$btn-h-lg: 92rpx;
+$avatar-md: 110rpx;
+$avatar-lg: 140rpx;
+
+// 兼容旧变量名
+$radius: $radius-card;
