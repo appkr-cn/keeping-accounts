@@ -8,7 +8,7 @@
     "start": "node src/index.js"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
+    "@open-dy/node-server-sdk": "^1.2.2",
     "cors": "^2.8.5",
     "express": "^4.21.2"
   }

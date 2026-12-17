@@ -621,14 +621,14 @@ export default {
       this.logging = true
       uni.showLoading({ title: '登录中…', mask: true })
       try {
-        // 抖音端直接走端内登录授权，不再弹微信头像/昵称弹窗
+        // 抖音端直接走端内登录授权，由抖音云注入 openid 并返回用户资料
         const loginRes = await userApi.login()
         const openid = loginRes.openid
+        const remote = loginRes.profile || {}
         const profile = {
-          nickname: this.user.nickname || '抖音用户',
-          avatarUrl: this.user.avatarUrl || ''
+          nickname: remote.nickname || this.user.nickname || '抖音用户',
+          avatarUrl: remote.avatarUrl || this.user.avatarUrl || ''
         }
-        try { await userApi.register(profile) } catch (e) {}
         await loginWith({ openid, ...profile, platform: 'toutiao' })
         uni.hideLoading()
         uni.showToast({ icon: 'success', title: '登录成功' })
