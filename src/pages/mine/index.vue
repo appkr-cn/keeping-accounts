@@ -135,9 +135,6 @@
     <view class="body">
       <!-- 未登录 -->
       <view v-if="!store.logged" class="guest">
-        <view class="guest-logo">¥</view>
-        <view class="guest-name">来上亿笔</view>
-        <view class="guest-desc">记好每一笔，奔向一个亿</view>
         <button class="wx-login-btn" @tap="openLogin">
           {{ platformName }}登录
         </button>
@@ -938,32 +935,9 @@ export default {
   align-items: center;
   padding-top: 80rpx;
 }
-.guest-logo {
-  width: $avatar-lg;
-  height: $avatar-lg;
-  border-radius: 36rpx;
-  background: linear-gradient(135deg, #10b981, #0b8a68);
-  color: #fff;
-  font-size: 80rpx;
-  font-weight: 800;
-  text-align: center;
-  line-height: $avatar-lg;
-  box-shadow: 0 16rpx 40rpx rgba(16, 185, 129, 0.35);
-}
-.guest-name {
-  font-size: $fs-nav;
-  font-weight: 700;
-  color: #1f2937;
-  margin-top: $sp-6;
-}
-.guest-desc {
-  font-size: $fs-sub;
-  color: $text-muted;
-  margin-top: 10rpx;
-}
 .wx-login-btn {
-  margin-top: 60rpx;
-  width: 80%;
+  width: 100%;
+  box-sizing: border-box;
   background: #07c160;
   color: #fff;
   border-radius: $radius-pill;
