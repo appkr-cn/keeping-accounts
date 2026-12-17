@@ -66,11 +66,6 @@
       </view>
 
       <view class="card menu-card">
-        <view class="menu-item" @tap="openTaxonomy">
-          <text class="menu-icon">🗂️</text>
-          <text class="menu-name">分类与字典管理</text>
-          <text class="menu-arrow">›</text>
-        </view>
         <view class="menu-item style-item">
           <text class="menu-icon">🎨</text>
           <text class="menu-name">界面风格</text>
@@ -82,6 +77,11 @@
               <text class="seg-emoji">🎨</text>奶油黄
             </view>
           </view>
+        </view>
+        <view class="menu-item" @tap="openTaxonomy">
+          <text class="menu-icon">🗂️</text>
+          <text class="menu-name">分类管理</text>
+          <text class="menu-arrow">›</text>
         </view>
       </view>
 
@@ -197,11 +197,6 @@
 
       <!-- 功能 -->
       <view class="card menu-card">
-        <view class="menu-item" @tap="openTaxonomy">
-          <text class="menu-icon">🗂️</text>
-          <text class="menu-name">分类与字典管理</text>
-          <text class="menu-arrow">›</text>
-        </view>
         <view class="menu-item style-item">
           <text class="menu-icon">🎨</text>
           <text class="menu-name">界面风格</text>
@@ -213,6 +208,11 @@
               <text class="seg-emoji">🎨</text>奶油黄
             </view>
           </view>
+        </view>
+        <view class="menu-item" @tap="openTaxonomy">
+          <text class="menu-icon">🗂️</text>
+          <text class="menu-name">分类管理</text>
+          <text class="menu-arrow">›</text>
         </view>
         <view v-if="store.logged" class="menu-item" @tap="loadAllData">
           <text class="menu-icon">🔄</text>
