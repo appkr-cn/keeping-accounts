@@ -7,20 +7,19 @@
         <view class="brand">
           <view class="brand-name">来上亿笔</view>
         </view>
-        <view class="nav-action">
-          <view class="add-btn" @tap="openRecord">＋ 记一笔</view>
+      </view>
+      <view class="action-row">
+        <!-- 示例数据提示条 -->
+        <view v-if="hasSample" class="sample-tip" @tap="goMine">
+          <text class="st-ico">🧪</text>
+          <text class="st-text">当前为示例数据</text>
+          <text class="st-link">去移除 ›</text>
         </view>
+        <view class="add-btn" @tap="openRecord">＋ 记一笔</view>
       </view>
     </view>
 
     <view class="body">
-      <!-- 示例数据提示条 -->
-      <view v-if="hasSample" class="sample-tip" @tap="goMine">
-        <text class="st-ico">🧪</text>
-        <text class="st-text">当前为示例数据，可在「我的 → 数据管理」移除</text>
-        <text class="st-link">去移除 ›</text>
-      </view>
-
       <!-- Hero 主卡：账户总余额 + 三项统计 -->
       <view class="hero">
         <view class="hero-deco a"></view>
@@ -458,8 +457,12 @@ export default {
 .nav-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+}
+.action-row {
+  display: flex;
+  align-items: center;
   gap: 12rpx;
+  margin-top: 12rpx;
 }
 .brand {
   min-width: 0;
@@ -489,14 +492,9 @@ export default {
   color: #7a6c5b;
   font-weight: 600;
 }
-.nav-action {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12rpx;
-  flex-shrink: 0;
-}
 .add-btn {
+  margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -518,17 +516,20 @@ export default {
 
 /* ---------- 示例数据提示条 ---------- */
 .sample-tip {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10rpx;
-  margin-bottom: 20rpx;
-  padding: 16rpx 22rpx;
-  border-radius: var(--radius-sub, 24rpx);
+  gap: 8rpx;
+  height: 58rpx;
+  padding: 0 18rpx;
+  border-radius: 999rpx;
   background: var(--brand-soft, #e3f0ff);
   color: var(--brand-text, #2563eb);
   border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
   box-shadow: var(--shadow-soft, none);
   font-size: 24rpx;
+  white-space: nowrap;
 }
 .st-ico {
   font-size: 26rpx;
@@ -538,6 +539,9 @@ export default {
 .st-text {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   line-height: 1.4;
 }
