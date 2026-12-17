@@ -1,5 +1,6 @@
 // 小程序用户态与用户接口
 import { request } from '@/mp/api/client.mp.js'
+import { hasCloud } from '@/mp/platform.mp.js'
 
 const USER_KEY = 'account_user'
 export function getUser() {
@@ -24,8 +25,11 @@ export const userApi = {
 }
 
 // 公共示例数据（未登录）
-export function fetchPublicMock() {
-  return request('/api/public-mock', {}, 'GET')
+export async function fetchPublicMock() {
+  if (hasCloud()) return request('/api/public-mock', {}, 'GET')
+  // 抖音等 HTTP 模式：确保示例账本已载入，再拉取 H5 全量数据（与 H5 同一套示例）
+  try { await request('/api/sample/ensure', {}, 'POST') } catch (e) {}
+  return request('/api/all', {}, 'GET')
 }
 
 // OCR 识别（云端 / 服务端）

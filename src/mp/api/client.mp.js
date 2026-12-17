@@ -27,16 +27,28 @@ function cloudCall(path, body, method, retry) {
   })
 }
 
+// 将云函数风格路由转换为自有 HTTP 服务（H5 server）REST 路由，供抖音等端复用
+export function translateHttpRoute(path, method) {
+  const m = path.match(/^\/api\/(expenses|incomes|wishes|credit-payments)\/([^/]+)\/(update|delete)$/)
+  if (m) {
+    return { path: `/api/${m[1]}/${m[2]}`, method: m[3] === 'delete' ? 'DELETE' : 'PUT' }
+  }
+  if (path === '/api/sample' && method === 'POST') return { path: '/api/sample/load', method: 'POST' }
+  return { path, method }
+}
+
 function httpCall(path, body, method, retry) {
-  if (!MP_HTTP_BASE) return Promise.reject(new Error('未配置小程序 HTTP 接口地址'))
-  const url = MP_HTTP_BASE.replace(/\/$/, '') + path
+  if (!MP_HTTP_BASE) return Promise.reject(new Error('未配置小程序 HTTP 接口地址（VITE_MP_HTTP_BASE）'))
+  const route = translateHttpRoute(path, method)
+  const url = MP_HTTP_BASE.replace(/\/$/, '') + route.path
+  const httpMethod = route.method
   return new Promise((resolve, reject) => {
     let attempt = 0
     const run = () => {
       attempt++
       uni.request({
         url,
-        method,
+        method: httpMethod,
         data: body == null ? {} : body,
         header: { 'Content-Type': 'application/json' },
         success: (res) => {
