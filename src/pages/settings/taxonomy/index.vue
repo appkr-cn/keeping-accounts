@@ -232,16 +232,20 @@ export default {
   font-weight: 800;
 }
 .edit-btn {
-  min-width: 96rpx;
-  height: 64rpx;
-  padding: 0 8rpx;
+  min-width: 110rpx;
+  height: 58rpx;
+  padding: 0 22rpx;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  font-size: $fs-body;
-  color: var(--brand-text, $brand);
-  font-weight: 600;
-  margin-right: 0;
+  justify-content: center;
+  font-size: 24rpx;
+  color: var(--primary-btn-text, #fff);
+  font-weight: 700;
+  background: var(--primary-btn-bg, $brand);
+  border-radius: 999rpx;
+  box-shadow: var(--shadow-soft, none);
+  white-space: nowrap;
+  flex-shrink: 0;
   box-sizing: border-box;
 }
 .body { padding: $sp-5 $sp-6; }
