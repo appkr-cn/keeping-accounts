@@ -11,6 +11,17 @@ import { defaultMeta } from '@/shared/config.js'
 
 const emptyStats = () => ({ monthExpense: '0.00', monthIncome: '0.00', categoryBreakdown: [], sevenDays: [] })
 
+// 本地开发阶段默认登录：仅保留在本地工作区，不提交、不推送；正式上线前删除本段
+const DEV_AUTO_LOGIN = true
+const DEV_USER = { openid: 'local-dev', nickname: '本地开发', avatar: '' }
+let devAutoLoginDone = false
+
+function ensureDevLogin() {
+  if (!DEV_AUTO_LOGIN || devAutoLoginDone) return
+  devAutoLoginDone = true
+  if (!isLoggedIn()) setUser({ ...DEV_USER })
+}
+
 function normalizeData(m) {
   return {
     expenses: m.expenses || [],
@@ -46,6 +57,7 @@ async function loadMock() {
 }
 
 export async function loadAllMp(/* force */) {
+  ensureDevLogin()
   store.user = getUser()
   store.logged = isLoggedIn()
   store.loading = true
