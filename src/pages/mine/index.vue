@@ -139,7 +139,6 @@
           <text v-if="isDouyin" class="dy-logo">抖</text>
           <text>{{ isDouyin ? '抖音一键登录' : platformName + '登录' }}</text>
         </button>
-        <view class="mock-tip">当前为示例数据，登录后同步你的专属账本</view>
       </view>
 
       <!-- 已登录 -->
@@ -985,7 +984,7 @@ export default {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 80rpx;
+  padding-top: 24rpx;
 }
 .wx-login-btn {
   width: 100%;
@@ -1019,14 +1018,6 @@ export default {
     line-height: 1;
     box-shadow: 3rpx 0 0 #25f4ee;
   }
-}
-.mock-tip {
-  margin-top: $sp-6;
-  font-size: $fs-sub;
-  color: #f59e0b;
-  background: #fef3c7;
-  padding: 10rpx $sp-6;
-  border-radius: $radius-pill;
 }
 
 /* 语录 */
