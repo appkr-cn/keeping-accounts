@@ -74,7 +74,7 @@
 import { store } from '@/shared/state.js'
 import { loadAll } from '@/h5/store.h5.js'
 import { themeState } from '@/shared/theme.js'
-import RecordDialog from '@/components/record-dialog.vue'
+import RecordDialog from '@/components/global/GlobalRecordDialog.vue'
 
 const ROUTES = {
   home: '/pages/dashboard/index',

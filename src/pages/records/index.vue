@@ -1,5 +1,7 @@
 <template>
   <view class="page-wrap" :class="'theme-' + theme">
+    <GlobalSkeleton v-if="!store.ready" :variant="viewMode === 'stats' ? 'stats' : 'records'" active-tab="records" :status-bar-style="statusBarStyle" />
+    <block v-else>
     <!-- 顶部：居中标题 -->
     <view class="top">
       <view :style="statusBarStyle"></view>
@@ -28,22 +30,14 @@
 
     <block v-if="viewMode === 'flow'">
     <!-- 当月汇总大卡：按当前标签展示支出 / 收入 / 愿望数据 -->
-    <view class="sum-hero" :class="'is-' + active">
-      <view class="sh-glow"></view>
-      <view class="sh-main">
-        <template v-if="active === 'wish'">
-          <view class="sc-label">愿望已存</view>
-          <view class="sc-num amount">¥{{ fmtMoney(wishSavedTotal) }}</view>
-          <view class="sh-wish-meta">共 {{ wishCount }} 个 · 达成 {{ wishDoneCount }} 个 · 总进度 {{ wishProgress }}%</view>
-        </template>
-        <template v-else>
-          <view class="sc-label">{{ active === 'expense' ? '本月支出' : '本月收入' }}</view>
-          <view class="sc-num amount">¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : monthIncomeTotal) }}</view>
-          <view class="sh-balance-line">本月结余 {{ balanceText }}</view>
-        </template>
-      </view>
-      <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
-    </view>
+    <GlobalSummaryCard :tone="active">
+      <template #label>{{ active === 'wish' ? '愿望已存' : (active === 'expense' ? '本月支出' : '本月收入') }}</template>
+      <template #default>¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : (active === 'income' ? monthIncomeTotal : wishSavedTotal)) }}</template>
+      <template #sub>
+        <template v-if="active === 'wish'">共 {{ wishCount }} 个 · 达成 {{ wishDoneCount }} 个 · 总进度 {{ wishProgress }}%</template>
+        <template v-else>本月结余 {{ balanceText }}</template>
+      </template>
+    </GlobalSummaryCard>
     <!-- 三标签 -->
     <view class="tab-row">
       <view
@@ -57,67 +51,24 @@
     <view class="body">
       <!-- ===== 支出 ===== -->
       <block v-if="active === 'expense'">
-        <view v-for="g in expenseGroups" :key="g.date" class="day-group">
-          <view class="day-head">
-            <view class="day-left">
-              <view class="tl-dot"></view>
-              <text class="day-date">{{ g.date }}</text>
-            </view>
-            <view class="day-right">
-              <text class="ds-exp amount">¥{{ fmt(g.expenseTotal) }}</text>
-            </view>
-          </view>
-
-          <view class="day-list">
-            <view
-              v-for="e in g.items"
-              :key="e._id"
-              class="card rec-card"
-              @longpress="onItemLongPress(e, 'expense')"
-              @tap="onEditItem(e, 'expense')"
-            >
-              <view class="ri-dot" :style="{ background: toneFromCat(e.category) }">{{ catIcon(catName(e.category), e.category) }}</view>
-              <view class="ri-main">
-                <view class="ri-note">{{ e.note || catName(e.category) }}</view>
-                <view class="ri-sub">{{ catName(e.category) }} · {{ accName(e.accountType) }}</view>
-              </view>
-              <view class="ri-amount amount expense">-¥{{ fmt(e.amount) }}</view>
-            </view>
-          </view>
-        </view>
-        <view v-if="!expenseGroups.length" class="empty">{{ activeYm === ym ? '暂无支出记录' : '该月暂无支出记录' }}</view>
+        <GlobalRecordList
+          variant="timeline"
+          :groups="expenseListGroups"
+          :empty-text="activeYm === ym ? '暂无支出记录' : '该月暂无支出记录'"
+          @item-tap="onExpenseListTap"
+          @item-longpress="onExpenseListLong"
+        />
       </block>
 
       <!-- ===== 收入 ===== -->
       <block v-if="active === 'income'">
-        <view v-for="g in incomeGroups" :key="g.date" class="day-group">
-          <view class="day-head">
-            <view class="day-left">
-              <view class="tl-dot inc"></view>
-              <text class="day-date">{{ g.date }}</text>
-            </view>
-            <view class="day-right">
-              <text class="ds-inc amount">¥{{ fmt(g.incomeTotal) }}</text>
-            </view>
-          </view>
-          <view class="day-list">
-            <view
-              v-for="e in g.items"
-              :key="e._id"
-              class="card rec-card"
-              @tap="onEditItem(e, 'income')"
-              @longpress="onItemLongPress(e, 'income')"
-            >
-              <view class="ri-dot income-dot" :style="{ background: catTone(6, theme) }">{{ catIcon(sourceName(e.source), e.source) }}</view>
-              <view class="ri-main">
-                <view class="ri-note">{{ e.note || sourceName(e.source) }}</view>
-                <view class="ri-sub">{{ sourceName(e.source) }} · {{ accName(e.accountType) }}</view>
-              </view>
-              <view class="ri-amount amount income">+¥{{ fmt(e.amount) }}</view>
-            </view>
-          </view>
-        </view>
-        <view v-if="!incomeGroups.length" class="empty">{{ activeYm === ym ? '暂无收入记录' : '该月暂无收入记录' }}</view>
+        <GlobalRecordList
+          variant="timeline"
+          :groups="incomeListGroups"
+          :empty-text="activeYm === ym ? '暂无收入记录' : '该月暂无收入记录'"
+          @item-tap="onIncomeListTap"
+          @item-longpress="onIncomeListLong"
+        />
       </block>
 
       <!-- ===== 愿望 ===== -->
@@ -160,15 +111,11 @@
     </block>
     <block v-else>
       <!-- 统计视图：本月支出概览 -->
-      <view class="sum-hero is-expense">
-        <view class="sh-glow"></view>
-        <view class="sh-main">
-          <view class="sc-label">本月支出</view>
-          <view class="sc-num amount">¥{{ fmtMoney(monthExpenseTotal) }}</view>
-          <view class="sh-wish-meta">共 {{ statsCount }} 笔消费，日均 ¥{{ fmtMoney(statsDailyAvg) }}</view>
-        </view>
-        <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
-      </view>
+      <GlobalSummaryCard tone="expense">
+        <template #label>本月支出</template>
+        <template #default>¥{{ fmtMoney(monthExpenseTotal) }}</template>
+        <template #sub>共 {{ statsCount }} 笔消费，日均 ¥{{ fmtMoney(statsDailyAvg) }}</template>
+      </GlobalSummaryCard>
 
       <!-- 支出构成 -->
       <view class="stats-card">
@@ -195,25 +142,12 @@
       </view>
 
       <!-- 支出类别排行 -->
-      <view v-if="statsLegend.length" class="stats-card">
-        <view class="stats-head">
-          <view class="stats-title">支出类别排行</view>
-        </view>
-        <view class="rank-list">
-          <view v-for="it in statsRanking" :key="it.key" class="rank-row" @tap="openCategory(it)">
-            <view class="rank-ico" :style="{ background: toneFromCat(it.key) }">{{ it.icon }}</view>
-            <view class="rank-main">
-              <view class="rank-top">
-                <text class="rank-name">{{ it.name }}</text>
-                <text class="rank-amt">¥{{ fmtMoney(it.amount) }}</text>
-              </view>
-              <view class="rank-pct">占比 {{ it.percentText }}%</view>
-              <view class="rank-track"><view class="rank-fill" :style="{ width: it.barWidth + '%', background: it.color }"></view></view>
-            </view>
-            <text class="rk-arrow">›</text>
-          </view>
-        </view>
-      </view>
+      <GlobalRankCard
+        v-if="statsLegend.length"
+        title="支出类别排行"
+        :items="rankItems"
+        @item-tap="openCategory"
+      />
     </block>
 
     <!-- #ifdef H5 -->
@@ -230,6 +164,7 @@
       @close="onDialogClose"
       @saved="onSaved"
     />
+    </block>
   </view>
 </template>
 
@@ -241,14 +176,18 @@ import { metaMaps } from '@/shared/config.js'
 // #ifdef H5
 import { expenseApi, incomeApi, wishApi } from '@/h5/api/index.h5.js'
 // #endif
-import RecordDialog from '@/components/record-dialog.vue'
+import GlobalRecordDialog from '@/components/global/GlobalRecordDialog.vue'
+import GlobalSummaryCard from '@/components/global/GlobalSummaryCard.vue'
+import GlobalRecordList from '@/components/global/GlobalRecordList.vue'
+import GlobalRankCard from '@/components/global/GlobalRankCard.vue'
+import GlobalSkeleton from '@/components/global/GlobalSkeleton.vue'
 import { getNav } from '@/shared/nav.js'
 import { themeState, catIcon, catTone, catToneByKey, fmtMoney } from '@/shared/theme.js'
 // #ifdef H5
 import AppTabbar from '@/components/app-tabbar.vue'
 // #endif
 
-const components = { RecordDialog }
+const components = { RecordDialog: GlobalRecordDialog, GlobalSummaryCard, GlobalRecordList, GlobalRankCard, GlobalSkeleton }
 // #ifdef H5
 components.AppTabbar = AppTabbar
 // #endif
@@ -367,6 +306,50 @@ export default {
     },
     incomeGroups() {
       return this.groupBy(this.monthIncomes, 'incomeDate', 'createdAt', 'income')
+    },
+    expenseListGroups() {
+      return this.expenseGroups.map((g) => ({
+        key: g.date,
+        date: g.date,
+        kind: 'expense',
+        totalText: this.fmt(g.expenseTotal),
+        items: g.items.map((e) => ({
+          _id: e._id,
+          raw: e,
+          icon: this.catIcon(this.catName(e.category), e.category),
+          tone: this.toneFromCat(e.category),
+          note: e.note || this.catName(e.category),
+          sub: this.catName(e.category) + ' · ' + this.accName(e.accountType),
+          amountText: '-¥' + this.fmt(e.amount),
+          amountClass: 'expense'
+        }))
+      }))
+    },
+    incomeListGroups() {
+      return this.incomeGroups.map((g) => ({
+        key: g.date,
+        date: g.date,
+        kind: 'income',
+        totalText: this.fmt(g.incomeTotal),
+        items: g.items.map((e) => ({
+          _id: e._id,
+          raw: e,
+          icon: this.catIcon(this.sourceName(e.source), e.source),
+          tone: this.catTone(6, this.theme),
+          note: e.note || this.sourceName(e.source),
+          sub: this.sourceName(e.source) + ' · ' + this.accName(e.accountType),
+          amountText: '+¥' + this.fmt(e.amount),
+          amountClass: 'income'
+        }))
+      }))
+    },
+    rankItems() {
+      return this.statsRanking.map((it) => ({
+        ...it,
+        iconTone: this.toneFromCat(it.key),
+        amountText: this.fmtMoney(it.amount),
+        barColor: it.color
+      }))
     },
     currentTargets() {
       return this.store.wishes
@@ -560,6 +543,10 @@ export default {
       if (t <= 0) return 0
       return Math.min(100, Math.round((Number(w.savedAmount || 0) / t) * 100))
     },
+    onExpenseListTap(it) { this.onEditItem(it.raw, 'expense') },
+    onExpenseListLong(it) { this.onItemLongPress(it.raw, 'expense') },
+    onIncomeListTap(it) { this.onEditItem(it.raw, 'income') },
+    onIncomeListLong(it) { this.onItemLongPress(it.raw, 'income') },
     onEditItem(e, kind) {
       this.editItem = { ...e, _kind: kind }
       this.dialogTabs = [kind]
@@ -709,91 +696,6 @@ export default {
   color: #2b2b2b;
   box-shadow: none;
 }
-.sum-hero {
-  margin: 24rpx $sp-6 0;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 248rpx;
-  padding: 28rpx 32rpx 28rpx 40rpx;
-  border-radius: var(--radius-card, $radius-card);
-  background: var(--hero-bg, linear-gradient(135deg, #7dbeff 0%, #4f9cf9 55%, #3b82f6 100%));
-  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
-  box-shadow: var(--shadow-card, none);
-}
-.sh-glow {
-  position: absolute;
-  right: -80rpx;
-  top: -120rpx;
-  width: 300rpx;
-  height: 300rpx;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  pointer-events: none;
-}
-.theme-b .sh-glow { background: rgba(255, 200, 61, 0.25); }
-.sh-main {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: calc(100% - 220rpx);
-}
-.sc-label {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  height: 40rpx;
-  padding: 0 16rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.28);
-  box-sizing: border-box;
-  font-size: 24rpx;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
-}
-.sum-hero.is-expense .sc-label { color: #ef4444; }
-.sum-hero.is-income .sc-label { color: #22c55e; }
-.sum-hero.is-wish .sc-label { color: #3b82f6; }
-.theme-a .sum-hero .sc-label { color: #ffffff; }
-.theme-b .sc-label { background: rgba(255, 244, 214, 0.85); }
-.theme-b .sum-hero.is-wish .sc-label { color: #2b2b2b; }
-.sc-num {
-  margin-top: 24rpx;
-  font-size: 56rpx;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -1.5rpx;
-  color: #111827;
-  white-space: nowrap;
-}
-.theme-a .sc-num { color: #ffffff; }
-.sh-wish-meta,
-.sh-balance-line {
-  margin-top: 14rpx;
-  font-size: 22rpx;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
-  white-space: nowrap;
-}
-.sh-mascot {
-  position: absolute;
-  right: 16rpx;
-  bottom: 10rpx;
-  width: 216rpx;
-  height: 216rpx;
-  z-index: 1;
-  filter: drop-shadow(0 8rpx 12rpx rgba(0, 0, 0, 0.14));
-}
-.theme-b .sh-mascot {
-  filter: none;
-}
 /* 统计视图 */
 .stats-card {
   margin: 24rpx $sp-6 0;
@@ -887,68 +789,6 @@ export default {
   white-space: nowrap;
   margin-left: 12rpx;
 }
-.rank-list {
-  display: flex;
-  flex-direction: column;
-  gap: 24rpx;
-}
-.rank-row {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-}
-.rank-ico {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: 24rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36rpx;
-  flex-shrink: 0;
-}
-.rank-main {
-  flex: 1;
-  min-width: 0;
-}
-.rank-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16rpx;
-}
-.rank-name {
-  font-size: 26rpx;
-  font-weight: 800;
-  color: var(--text-main, $text-main);
-}
-.rank-amt {
-  font-size: 26rpx;
-  font-weight: 900;
-  color: var(--text-main, $text-main);
-  white-space: nowrap;
-}
-.rank-pct {
-  margin-top: 4rpx;
-  font-size: 20rpx;
-  color: var(--text-muted, $text-muted);
-}
-.rank-track {
-  height: 10rpx;
-  margin-top: 10rpx;
-  border-radius: 999rpx;
-  background: var(--line-soft, #eef4fc);
-  overflow: hidden;
-}
-.rank-fill {
-  height: 100%;
-  border-radius: 999rpx;
-}
-.rk-arrow {
-  font-size: 34rpx;
-  color: var(--text-muted, #b8c4d6);
-  flex-shrink: 0;
-}
 .stats-empty {
   padding: 48rpx 0;
   text-align: center;
@@ -977,98 +817,6 @@ export default {
   }
 }
 .body { padding: $sp-5 $sp-6; }
-.day-group {
-  margin-bottom: $sp-5;
-  padding-left: 26rpx;
-  position: relative;
-}
-.day-group::before {
-  content: '';
-  position: absolute;
-  left: 7rpx;
-  top: 26rpx;
-  bottom: 0;
-  width: 2rpx;
-  background: var(--line, $line);
-}
-.day-group:last-child::before { display: none; }
-.day-head {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: $sp-1 0 $sp-2;
-}
-.tl-dot {
-  position: absolute;
-  left: -26rpx;
-  top: 50%;
-  margin-top: -8rpx;
-  width: 16rpx;
-  height: 16rpx;
-  border-radius: 50%;
-  background: var(--brand, $brand);
-  border: 3rpx solid var(--card, #fff);
-  box-sizing: border-box;
-}
-.tl-dot.inc { background: #22c55e; }
-.tl-dot { background: #ef4444; }
-.day-left {
-  display: flex;
-  align-items: center;
-  gap: 10rpx;
-}
-.day-date {
-  font-size: $fs-body;
-  font-weight: 800;
-  color: var(--text-main, $text-main);
-}
-.day-right { display: flex; gap: $sp-4; font-size: 28rpx; }
-.ds-exp { color: #ef4444; font-weight: 700; }
-.ds-inc { color: #22c55e; font-weight: 700; }
-.day-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-.rec-card {
-  display: flex;
-  align-items: center;
-  padding: $sp-5;
-}
-.ri-dot {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: var(--icon-radius, 50%);
-  border: var(--icon-border-w, 0rpx) solid var(--icon-border, transparent);
-  box-shadow: var(--icon-shadow, none);
-  background: var(--brand-soft, $brand);
-  color: var(--text-main, $text-main);
-  text-align: center;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34rpx;
-  font-weight: 600;
-  margin-right: $sp-4;
-  flex-shrink: 0;
-}
-.income-dot { background: var(--brand-soft, $brand); }
-.ri-main { flex: 1; min-width: 0; }
-.ri-note {
-  font-size: $fs-body;
-  color: var(--text-main, $text-main);
-  font-weight: 600;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ri-sub { font-size: $fs-sub; color: var(--text-sub, $text-sub); margin-top: 6rpx; }
-.ri-amount { font-size: $fs-action; font-weight: 700; flex-shrink: 0; }
-.ri-amount.expense { color: #111827; }
-.ri-amount.income { color: #111827; }
-.theme-b .ri-amount { font-weight: 900; }
 .empty { text-align: center; color: var(--text-muted, $text-muted); font-size: $fs-sub; padding: 80rpx 0; }
 /* 愿望卡片 */
 .wish-card {
