@@ -1,5 +1,7 @@
 <template>
   <view class="tb-wrap" :class="'theme-' + theme">
+    <!-- 顶部弧线过渡：由主题决定白色 / 奶油色包边 -->
+    <image class="tb-arc" :src="arcSrc" mode="scaleToFill" />
     <view class="tb">
       <view
         v-for="t in leftTabs"
@@ -29,12 +31,8 @@
         <view class="tb-label">{{ t.name }}</view>
       </view>
 
-      <!-- 中间 ＋：绑定记一笔 -->
-      <view class="tb-plus-cell">
-        <view class="tb-plus" @tap.stop="openPlus">
-          <text class="tb-plus-ico">＋</text>
-        </view>
-      </view>
+      <!-- 中间 ＋ 占位，实际按钮绝对定位在弧线之上 -->
+      <view class="tb-plus-cell"></view>
 
       <view
         v-for="t in rightTabs"
@@ -63,6 +61,11 @@
         </view>
         <view class="tb-label">{{ t.name }}</view>
       </view>
+    </view>
+
+    <!-- 中间 ＋：绑定记一笔（压在弧线与导航栏之上） -->
+    <view class="tb-plus" @tap.stop="openPlus">
+      <text class="tb-plus-ico">＋</text>
     </view>
 
     <!-- 记一笔弹窗 -->
@@ -121,7 +124,10 @@ export default {
     }
   },
   computed: {
-    theme() { return themeState.current }
+    theme() { return themeState.current },
+    arcSrc() {
+      return `/static/tab/nav-arc-${this.theme === 'b' ? 'b' : 'a'}.png`
+    }
   },
   methods: {
     mpIcon(t) {
@@ -155,6 +161,18 @@ export default {
   right: 0;
   bottom: 0;
   z-index: 900;
+  pointer-events: none;
+}
+/* 顶部弧线：与导航栏顶边齐平，高度 42rpx，底部 10rpx 压住直边线 */
+.tb-arc {
+  position: absolute;
+  left: 50%;
+  top: -46rpx;
+  transform: translateX(-50%);
+  width: 260rpx;
+  height: 56rpx;
+  display: block;
+  z-index: 2;
   pointer-events: none;
 }
 .tb {
@@ -203,20 +221,21 @@ export default {
   line-height: 1.2;
 }
 
-/* 中间 ＋ 按钮 */
+/* 中间 ＋ 按钮：固定在导航栏顶边下方 22rpx，距离弧线顶部留约 18rpx */
 .tb-plus-cell {
   flex: none;
   width: 108rpx;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  padding-bottom: 16rpx;
 }
 .tb-plus {
+  position: absolute;
+  left: 50%;
+  top: -24rpx;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: auto;
   width: 92rpx;
   height: 92rpx;
   border-radius: 50%;
-  margin-top: -44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -225,7 +244,7 @@ export default {
   box-shadow: 0 10rpx 22rpx rgba(59, 130, 246, 0.35);
   transition: transform 0.15s ease;
   &:active {
-    transform: scale(0.94);
+    transform: translateX(-50%) scale(0.94);
   }
 }
 .tb-plus-ico {
@@ -252,8 +271,8 @@ export default {
 /* B · 奶油黄：奶白底 + 顶部黑描边 + 硬阴影；选中项黄色贴纸方块；＋ 黄色贴纸圆钮 */
 .theme-b .tb {
   background: #fffdf6;
-  border-top: none;
-  box-shadow: none;
+  border-top: 1rpx solid #d8b98d;
+  box-shadow: 0 -6rpx 16rpx rgba(190, 145, 70, 0.12);
 }
 .theme-b .tb-item {
   color: #a3937e;
@@ -280,6 +299,6 @@ export default {
   background: #ffc83d;
   color: #2b2b2b;
   border: none;
-  box-shadow: none;
+  box-shadow: 0 10rpx 22rpx rgba(245, 185, 40, 0.35);
 }
 </style>
