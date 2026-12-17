@@ -1,6 +1,6 @@
 {
   "name": "laishang-yibi",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "来上亿笔 · uni-app(Vue3) 记账小程序",
   "scripts": {
     "dev:h5": "uni",

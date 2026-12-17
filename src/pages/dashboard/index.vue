@@ -1,5 +1,7 @@
 <template>
   <view class="page-wrap" :class="'theme-' + theme">
+    <GlobalSkeleton v-if="!store.ready" variant="home" active-tab="home" :status-bar-style="statusBarStyle" />
+    <block v-else>
     <!-- 顶部 -->
     <view class="top">
       <view :style="statusBarStyle"></view>
@@ -101,26 +103,24 @@
       </view>
 
       <!-- 最近记录 -->
-      <view class="recent-card card">
-        <view class="sec-head">
-          <view class="sec-title">最近记录</view>
-          <view class="sec-more" @tap="goRecords">全部账单 ›</view>
-        </view>
-        <view v-if="recentList.length" class="recent-list">
-          <view class="recent-item" v-for="r in recentList" :key="r.id" @tap="goRecords">
-            <view class="recent-ico" :style="{ background: r.tone }">{{ r.icon }}</view>
-            <view class="recent-info">
-              <view class="recent-name">{{ r.title }}</view>
-              <view class="recent-sub">{{ r.sub }}</view>
-            </view>
-            <view class="recent-amt amount" :class="r.kind === 'income' ? 'is-income' : 'is-expense'">
-              {{ r.kind === 'income' ? '+' : '-' }}¥{{ fmtMoney(r.amount) }}
-            </view>
+      <GlobalCard padding="28rpx 28rpx 20rpx">
+        <template #header>
+          <view class="sec-head">
+            <view class="sec-title">最近记录</view>
+            <view class="sec-more" @tap="goRecords">全部账单 ›</view>
           </view>
-        </view>
+        </template>
+        <GlobalRecordList
+          v-if="recentList.length"
+          variant="recent"
+          :items="recentItems"
+          @item-tap="goRecords"
+        />
         <view v-else class="recent-empty">{{ activeYm === ym ? '还没有记录' : '该月还没有记录' }}，点一下「记一笔」开始吧</view>
-        <view v-if="isB && recentList.length" class="more-pill" @tap="goRecords">查看更多记录 ∨</view>
-      </view>
+        <template v-if="isB && recentList.length" #footer>
+          <view class="more-pill" @tap="goRecords">查看更多记录 ∨</view>
+        </template>
+      </GlobalCard>
 
       <!-- 底部：A 提示条 -->
       <view v-if="!isB" class="foot-hint" @tap="goRecords">
@@ -144,6 +144,7 @@
       @close="recordShow = false"
       @saved="onSaved"
     />
+    </block>
   </view>
 </template>
 
@@ -163,7 +164,10 @@ import {
   catTone,
   fmtMoney
 } from '@/shared/theme.js'
-import RecordDialog from '@/components/record-dialog.vue'
+import GlobalRecordDialog from '@/components/global/GlobalRecordDialog.vue'
+import GlobalCard from '@/components/global/GlobalCard.vue'
+import GlobalRecordList from '@/components/global/GlobalRecordList.vue'
+import GlobalSkeleton from '@/components/global/GlobalSkeleton.vue'
 import AppTabbar from '@/components/app-tabbar.vue'
 
 const AMT_DARK_A = ['#2f7ad6', '#c2811f', '#7a5cd6', '#2f9e63', '#c94f8a', '#2090a6']
@@ -184,7 +188,7 @@ function toneFromColor(hex, isB) {
 }
 
 export default {
-  components: { RecordDialog, AppTabbar },
+  components: { RecordDialog: GlobalRecordDialog, GlobalCard, GlobalRecordList, AppTabbar, GlobalSkeleton },
   data() {
     return {
       store,
@@ -367,6 +371,13 @@ export default {
       return exps.concat(incs)
         .sort((a, b) => (a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0))
         .slice(0, 5)
+    },
+    recentItems() {
+      return this.recentList.map((r) => ({
+        ...r,
+        amountText: (r.kind === 'income' ? '+' : '-') + '¥' + this.fmtMoney(r.amount),
+        amountClass: r.kind === 'income' ? 'is-income' : 'is-expense'
+      }))
     }
   },
   onLoad() {
@@ -955,14 +966,8 @@ export default {
 }
 
 /* ---------- 区块通用 ---------- */
-.recent-card,
 .sec-card {
   margin-top: 24rpx;
-}
-.recent-card {
-  padding: 28rpx 28rpx 20rpx;
-}
-.sec-card {
   padding: 28rpx;
 }
 .sec-head {
@@ -987,63 +992,6 @@ export default {
 }
 
 /* ---------- 最近记录 ---------- */
-.recent-item {
-  display: flex;
-  align-items: center;
-  gap: 18rpx;
-  padding: 20rpx 0;
-  border-bottom: 1rpx solid var(--line, $line);
-}
-.theme-b .recent-item {
-  border-bottom: 2rpx dashed #e4d5b7;
-}
-.recent-item:last-child {
-  border-bottom: none;
-  padding-bottom: 8rpx;
-}
-.recent-ico {
-  width: 76rpx;
-  height: 76rpx;
-  border-radius: var(--icon-radius, 50%);
-  border: var(--icon-border-w, 0rpx) solid var(--icon-border, transparent);
-  box-shadow: var(--icon-shadow, none);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36rpx;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.recent-info {
-  flex: 1;
-  min-width: 0;
-}
-.recent-name {
-  font-size: 28rpx;
-  font-weight: 700;
-  color: var(--text-main, $text-main);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.recent-sub {
-  margin-top: 4rpx;
-  font-size: 24rpx;
-  color: var(--text-muted, $text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.recent-amt {
-  flex-shrink: 0;
-  font-size: 30rpx;
-  font-weight: 800;
-}
-.recent-amt.is-expense { color: var(--expense-amt, $text-main); }
-.recent-amt.is-income { color: var(--income-amt, $income); }
-.theme-b .recent-amt {
-  font-weight: 900;
-}
 .recent-empty {
   padding: 34rpx 0 26rpx;
   text-align: center;
