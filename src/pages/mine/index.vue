@@ -333,6 +333,8 @@
         </view>
       </view>
     </view>
+
+    <app-tabbar active="mine" />
     <!-- #endif -->
   </view>
 </template>
@@ -525,8 +527,10 @@ import { getPlatformName } from '@/mp/platform.mp.js'
 import { ledgerHasAnyData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, setTheme } from '@/shared/theme.js'
+import AppTabbar from '@/components/app-tabbar.vue'
 
 export default {
+  components: { AppTabbar },
   data() {
     return {
       store,
@@ -559,6 +563,9 @@ export default {
     loadAll()
   },
   onShow() {
+    // #ifdef MP
+    try { uni.hideTabBar({ animation: false, fail() {} }) } catch (e) {}
+    // #endif
     if (this.store.logged) refreshUser()
   },
   methods: {

@@ -135,10 +135,8 @@
       </view>
     </view>
 
-    <!-- 底部导航（H5 自绘，跟随双主题） -->
-    <!-- #ifdef H5 -->
+    <!-- 底部导航（双端自绘，跟随双主题） -->
     <app-tabbar active="home" />
-    <!-- #endif -->
 
     <!-- 记一笔弹窗 -->
     <record-dialog
@@ -167,14 +165,10 @@ import {
   fmtMoney
 } from '@/shared/theme.js'
 import RecordDialog from '@/components/record-dialog.vue'
-// #ifdef H5
 import AppTabbar from '@/components/app-tabbar.vue'
-// #endif
 
 const components = { RecordDialog }
-// #ifdef H5
 components.AppTabbar = AppTabbar
-// #endif
 
 const AMT_DARK_A = ['#2f7ad6', '#c2811f', '#7a5cd6', '#2f9e63', '#c94f8a', '#2090a6']
 
@@ -386,6 +380,9 @@ export default {
     loadAll()
   },
   onShow() {
+    // #ifdef MP
+    try { uni.hideTabBar({ animation: false, fail() {} }) } catch (e) {}
+    // #endif
     if (this.store.recordsYm && this.store.recordsYm <= this.ym) this.selectedYm = this.store.recordsYm
     if (this.store.ready) loadAll()
   },

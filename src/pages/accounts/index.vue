@@ -135,9 +135,7 @@
         </view>
       </view>
     </view>
-    <!-- #ifdef H5 -->
     <app-tabbar active="accounts" />
-    <!-- #endif -->
   </view>
 </template>
 
@@ -153,15 +151,11 @@ import { creditApi, balanceApi } from '@/mp/api/index.mp.js'
 import { metaMaps } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, fmtMoney, catTone } from '@/shared/theme.js'
-// #ifdef H5
 import AppTabbar from '@/components/app-tabbar.vue'
-// #endif
 
 export default {
   components: {
-    // #ifdef H5
     AppTabbar
-    // #endif
   },
   data() {
     return {
@@ -216,6 +210,9 @@ export default {
     loadAll()
   },
   onShow() {
+    // #ifdef MP
+    try { uni.hideTabBar({ animation: false, fail() {} }) } catch (e) {}
+    // #endif
     if (this.store.ready) loadAll()
   },
   onPullDownRefresh() {
