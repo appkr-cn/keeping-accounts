@@ -21,6 +21,14 @@
       }
     },
     {
+      "path": "pages/category-detail/index",
+      "style": {
+        "navigationBarTitleText": "分类明细",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
       "path": "pages/mine/index",
       "style": {
         "navigationBarTitleText": "我的",

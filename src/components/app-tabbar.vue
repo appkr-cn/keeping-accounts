@@ -182,9 +182,23 @@ export default {
   display: block;
 }
 .tb-label {
+  position: relative;
   font-size: 24rpx;
   font-weight: 600;
   line-height: 1.2;
+}
+.tb-item.on .tb-svg { stroke-width: 2.35; }
+.tb-item.on .tb-label { font-weight: 800; }
+.tb-item.on .tb-label::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6rpx;
+  transform: translateX(-50%);
+  width: 24rpx;
+  height: 5rpx;
+  border-radius: 999rpx;
+  background: currentColor;
 }
 
 /* 中间 ＋ 按钮：固定在导航栏顶边下方 22rpx，距离弧线顶部留约 18rpx */
@@ -231,21 +245,16 @@ export default {
   height: 40rpx;
 }
 
-/* A · 晴空蓝：选中项蓝色胶囊底 + 白图标 + 蓝字 */
+/* A · 晴空蓝：无图标底色，选中项图标与文字同色 + 短下划线 */
 .theme-a .tb-item.on {
   color: var(--brand-text, #3b82f6);
-}
-.theme-a .tb-item.on .tb-ico {
-  background: var(--brand, #3b82f6);
-  color: #ffffff;
-  box-shadow: 0 8rpx 18rpx rgba(59, 130, 246, 0.3);
 }
 .theme-a .tb-item.on .tb-label {
   color: var(--brand-text, #3b82f6);
   font-weight: 800;
 }
 
-/* B · 奶油黄：奶白底 + 顶部黑描边 + 硬阴影；选中项黄色贴纸方块；＋ 黄色贴纸圆钮 */
+/* B · 奶油黄：奶白底 + 顶部黑描边 + 硬阴影；选中项图标与文字同为深墨色 + 短下划线；＋ 黄色贴纸圆钮 */
 .theme-b .tb {
   background: #fffdf6;
   border-top: 1rpx solid #d8b98d;
@@ -254,19 +263,8 @@ export default {
 .theme-b .tb-item {
   color: #a3937e;
 }
-.theme-b .tb-ico {
-  border-radius: 20rpx;
-  border: 3rpx solid transparent;
-  box-sizing: border-box;
-}
 .theme-b .tb-item.on {
   color: #2b2b2b;
-}
-.theme-b .tb-item.on .tb-ico {
-  background: #ffc83d;
-  color: #2b2b2b;
-  border: none;
-  box-shadow: none;
 }
 .theme-b .tb-item.on .tb-label {
   color: #2b2b2b;

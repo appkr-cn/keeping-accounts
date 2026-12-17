@@ -76,7 +76,7 @@
       <!-- 快捷分类（底部合并支出分类堆叠图） -->
       <view class="quick-card card">
         <view class="quick-grid">
-          <view class="quick-item" v-for="c in quickCats" :key="c.key" @tap="goRecords">
+          <view class="quick-item" v-for="c in quickCats" :key="c.key" @tap="goQuick(c)">
             <view class="quick-ico" :style="{ background: c.tone }">{{ c.icon }}</view>
             <view class="quick-name">{{ c.name }}</view>
             <view class="quick-amt amount" :style="{ color: c.amtColor }">{{ c.text }}</view>
@@ -88,7 +88,6 @@
       <view class="sec-card card">
         <view class="sec-head">
           <view class="sec-title">近 7 天支出</view>
-          <view class="sec-tag">趋势</view>
         </view>
         <view class="bars">
           <view class="bar-col" v-for="(d, i) in sevenDays" :key="i">
@@ -422,6 +421,14 @@ export default {
       this.shiftMonth(1)
     },
     goRecords() {
+      this.store.recordsView = 'flow'
+      this.store.recordsCategory = ''
+      uni.switchTab({ url: '/pages/records/index' })
+    },
+    goQuick(c) {
+      const key = c && c.key ? c.key : ''
+      this.store.recordsView = 'stats'
+      this.store.recordsCategory = key && key !== '__all' ? key : ''
       uni.switchTab({ url: '/pages/records/index' })
     },
     goMine() {
@@ -980,14 +987,6 @@ export default {
   font-size: 24rpx;
   color: var(--text-muted, $text-muted);
   padding: 6rpx 0 6rpx 16rpx;
-}
-.sec-tag {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: var(--text-sub, $text-sub);
-  background: var(--card-soft, $line-soft);
-  border-radius: 999rpx;
-  padding: 4rpx 18rpx;
 }
 
 /* ---------- 最近记录 ---------- */
