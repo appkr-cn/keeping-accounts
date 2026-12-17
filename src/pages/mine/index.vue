@@ -135,8 +135,9 @@
     <view class="body">
       <!-- 未登录 -->
       <view v-if="!store.logged" class="guest">
-        <button class="wx-login-btn" @tap="openLogin">
-          {{ platformName }}登录
+        <button class="wx-login-btn" :class="{ 'dy-login-btn': isDouyin }" @tap="openLogin">
+          <text v-if="isDouyin" class="dy-logo">抖</text>
+          <text>{{ isDouyin ? '抖音一键登录' : platformName + '登录' }}</text>
         </button>
         <view class="mock-tip">当前为示例数据，登录后同步你的专属账本</view>
       </view>
@@ -272,8 +273,8 @@
     </view>
     <view class="ver-foot">v{{ appVersion }}</view>
 
-    <!-- 登录弹窗 -->
-    <view v-if="loginShow" class="mask" @tap="closeLogin" @touchmove.stop.prevent="noop">
+    <!-- 登录弹窗（微信端头像/昵称补充流程） -->
+    <view v-if="loginShow && !isDouyin" class="mask" @tap="closeLogin" @touchmove.stop.prevent="noop">
       <view class="login-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
         <view class="lc-title">{{ platformName }}登录</view>
         <view class="lc-tip">请先选择头像并确认昵称</view>
@@ -309,13 +310,20 @@
       <view class="login-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
         <view class="lc-title">编辑资料</view>
 
-        <button class="avatar-pick" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+        <button v-if="!isDouyin" class="avatar-pick" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
           <image v-if="avatarUrl" :src="avatarUrl" class="avatar-pick-img" mode="aspectFill" />
           <view v-else class="avatar-pick-ph">
             <text class="camera">📷</text>
             <text class="ap-text">更换头像</text>
           </view>
         </button>
+        <view v-else class="avatar-pick" @tap="chooseDouyinAvatar">
+          <image v-if="avatarUrl" :src="avatarUrl" class="avatar-pick-img" mode="aspectFill" />
+          <view v-else class="avatar-pick-ph">
+            <text class="camera">📷</text>
+            <text class="ap-text">更换头像</text>
+          </view>
+        </view>
 
         <view class="nick-row">
           <text class="nick-label">昵称</text>
@@ -521,7 +529,7 @@ export default {
 // #ifdef MP
 import { store, loadAll, loginWith, logout, refreshUser } from '@/mp/store.mp.js'
 import { userApi, dataApi } from '@/mp/api/index.mp.js'
-import { getPlatformName } from '@/mp/platform.mp.js'
+import { getPlatform, getPlatformName } from '@/mp/platform.mp.js'
 import { ledgerHasAnyData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, setTheme } from '@/shared/theme.js'
@@ -538,12 +546,14 @@ export default {
       avatarUrl: '',
       nickname: '',
       phoneInput: '',
-      loginAttempts: 0
+      loginAttempts: 0,
+      logging: false
     }
   },
   computed: {
     theme() { return themeState.current },
     platformName() { return getPlatformName() },
+    isDouyin() { return getPlatform() === 'toutiao' },
     user() {
       return this.store.user || {}
     },
@@ -597,6 +607,7 @@ export default {
       return p ? p.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : ''
     },
     openLogin() {
+      if (this.isDouyin) return this.doDouyinLogin()
       this.avatarUrl = ''
       this.nickname = ''
       this.loginAttempts = 0
@@ -604,6 +615,40 @@ export default {
     },
     closeLogin() {
       this.loginShow = false
+    },
+    async doDouyinLogin() {
+      if (this.logging) return
+      this.logging = true
+      uni.showLoading({ title: '登录中…', mask: true })
+      try {
+        // 抖音端直接走端内登录授权，不再弹微信头像/昵称弹窗
+        const loginRes = await userApi.login()
+        const openid = loginRes.openid
+        const profile = {
+          nickname: this.user.nickname || '抖音用户',
+          avatarUrl: this.user.avatarUrl || ''
+        }
+        try { await userApi.register(profile) } catch (e) {}
+        await loginWith({ openid, ...profile, platform: 'toutiao' })
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '登录成功' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: (e && e.message) || '登录失败，请重试' })
+      } finally {
+        this.logging = false
+      }
+    },
+    chooseDouyinAvatar() {
+      uni.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+        success: (res) => {
+          const p = res.tempFilePaths && res.tempFilePaths[0]
+          if (p) this.avatarUrl = p
+        }
+      })
     },
     onChooseAvatar(e) {
       this.avatarUrl = e.detail.avatarUrl || ''
@@ -948,6 +993,25 @@ export default {
   align-items: center;
   justify-content: center;
   &::after { border: none; }
+}
+.dy-login-btn {
+  background: #161823;
+  color: #fff;
+  gap: 12rpx;
+  .dy-logo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40rpx;
+    height: 40rpx;
+    border-radius: 50%;
+    background: #fe2c55;
+    color: #fff;
+    font-size: 24rpx;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 3rpx 0 0 #25f4ee;
+  }
 }
 .mock-tip {
   margin-top: $sp-6;

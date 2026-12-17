@@ -1,14 +1,14 @@
 <template>
   <view class="page-wrap" :class="'theme-' + theme">
     <!-- 顶部 -->
-    <view class="top">
+    <view class="top" :class="{ 'top-dy': isDouyin }">
       <view :style="statusBarStyle"></view>
-      <view class="nav-row" :style="navStyle">
+      <view v-if="!isDouyin" class="nav-row" :style="navStyle">
         <view class="brand">
           <view class="brand-name">来上亿笔</view>
         </view>
       </view>
-      <view class="action-row">
+      <view class="action-row" :style="isDouyin ? dyActionStyle : ''">
         <!-- 示例数据提示条 -->
         <view v-if="hasSample" class="sample-tip" @tap="goMine">
           <text class="st-ico">🧪</text>
@@ -159,6 +159,7 @@ import { store, loadAll, requireLogin } from '@/mp/store.mp.js'
 // #endif
 import { metaMaps } from '@/shared/config.js'
 import { ledgerHasSampleData } from '@/shared/state.js'
+import { getPlatform } from '@/mp/platform.mp.js'
 import { getNav } from '@/shared/nav.js'
 import {
   themeState,
@@ -200,12 +201,14 @@ export default {
       store,
       statusBarStyle: '',
       navStyle: '',
+      dyActionStyle: '',
       recordShow: false,
       selectedYm: ''
     }
   },
   computed: {
     maps() { return metaMaps(this.store.meta) },
+    isDouyin() { return getPlatform() === 'toutiao' },
     theme() { return themeState.current },
     isB() { return this.theme === 'b' },
     hasSample() { return ledgerHasSampleData() },
@@ -383,6 +386,7 @@ export default {
     const nav = getNav()
     this.statusBarStyle = 'height:' + nav.statusBar + 'px'
     this.navStyle = 'height:' + nav.navBar + 'px;padding-right:' + nav.menuRight + 'px'
+    if (this.isDouyin) this.dyActionStyle = 'padding-right:' + nav.menuRight + 'px'
     loadAll()
   },
   onShow() {
@@ -453,6 +457,12 @@ export default {
 /* ---------- 顶部 ---------- */
 .top {
   padding: 24rpx $sp-6 0;
+}
+.top-dy {
+  padding-top: 12rpx;
+}
+.top-dy .action-row {
+  margin-top: 0;
 }
 .nav-row {
   display: flex;

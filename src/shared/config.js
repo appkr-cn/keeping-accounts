@@ -3,8 +3,10 @@
 export const CLOUD_ENV = 'cloud1-d1gk29slr090379c3'
 // 云函数名
 export const FN_NAME = 'accounting'
+// 抖音云服务默认外网访问域名（测试用，路径 /api/* 已授权外网访问；可用 VITE_MP_HTTP_BASE 覆盖）
+export const DOUYIN_CLOUD_BASE = 'https://1mnk6vsz2sjky-env-5cB8EjAulP.service.douyincloud.run'
 // 抖音小程序等无云开发环境时使用的 HTTP 接口根地址（构建时通过 VITE_MP_HTTP_BASE 注入）
-export const MP_HTTP_BASE = import.meta.env.VITE_MP_HTTP_BASE || ''
+export const MP_HTTP_BASE = import.meta.env.VITE_MP_HTTP_BASE || DOUYIN_CLOUD_BASE
 
 // ---------- 默认字典种子 ----------
 // 说明：分类 / 账户等字典可在「设置 - 分类与账户管理」二级页增删改。

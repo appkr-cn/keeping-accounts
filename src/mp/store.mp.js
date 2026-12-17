@@ -6,6 +6,7 @@ import {
   getUser, setUser, clearUser, isLoggedIn, getCache, setCache
 } from '@/mp/api/index.mp.js'
 import { metaApi } from '@/mp/meta/index.mp.js'
+import { getPlatform } from '@/mp/platform.mp.js'
 import { defaultMeta } from '@/shared/config.js'
 
 const emptyStats = () => ({ monthExpense: '0.00', monthIncome: '0.00', categoryBreakdown: [], sevenDays: [] })
@@ -49,7 +50,9 @@ export async function loadAllMp(/* force */) {
   store.logged = isLoggedIn()
   store.loading = true
   try {
-    store.meta = await metaApi.getMeta()
+    // 抖音未登录示例直接用默认字典，避免等接口超时
+    if (!store.logged && getPlatform() === 'toutiao') store.meta = defaultMeta()
+    else store.meta = await metaApi.getMeta()
     if (store.logged) await loadCloud()
     else await loadMock()
   } catch (e) {
@@ -71,7 +74,13 @@ export async function loginWithMp(profile) {
   setUser(u)
   store.user = u
   store.logged = true
-  await loadCloud()
+  try {
+    await loadCloud()
+  } catch (e) {
+    // 抖音云服务未就绪或网络异常时保留登录态，先用本机示例兜底展示
+    console.warn('同步账本失败，暂用本地示例', e)
+    await loadMock().catch(() => {})
+  }
   return u
 }
 
