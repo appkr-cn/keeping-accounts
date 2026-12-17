@@ -10,27 +10,27 @@
     </view>
 
     <view class="body">
-      <view class="card group-card" v-for="g in groups" :key="g.key">
-        <view class="group-title">{{ g.title }}</view>
+      <view class="card group-card" v-for="group in groups" :key="group.key">
+        <view class="group-title">{{ group.title }}</view>
 
         <view class="grid">
-          <view class="grid-item" v-for="it in store.meta[g.key]" :key="it.key">
+          <view class="grid-item" v-for="item in store.meta[group.key]" :key="item.key">
             <view class="gi-main">
-              <view v-if="g.hasColor" class="dot" :style="{ background: it.color }"></view>
-              <text class="gi-name">{{ it.name }}</text>
+              <view v-if="group.hasColor" class="dot" :style="{ background: item.color }"></view>
+              <text class="gi-name">{{ item.name }}</text>
             </view>
             <view v-if="editing" class="gi-ops">
-              <text class="op" @tap="openEdit(g, it)">改名</text>
-              <text class="op danger" @tap="onRemove(g, it)">删除</text>
+              <text class="op" @tap="openEdit(group, item)">改名</text>
+              <text class="op danger" @tap="onRemove(group, item)">删除</text>
             </view>
           </view>
 
-          <view v-if="editing" class="grid-item add-item" @tap="openAdd(g)">
+          <view v-if="editing" class="grid-item add-item" @tap="openAdd(group)">
             <text class="add-plus">+</text>
             <text class="add-label">新增</text>
           </view>
 
-          <view v-if="!store.meta[g.key].length && !editing" class="group-empty">暂无项目</view>
+          <view v-if="!store.meta[group.key].length && !editing" class="group-empty">暂无项目</view>
         </view>
       </view>
 
@@ -49,7 +49,7 @@
         />
         <view class="ec-btns">
           <view class="ec-btn cancel" @tap="closeEditor">取消</view>
-          <view class="ec-btn ok" @tap="submitEditor">保存</view>
+          <view class="ec-btn ok" :class="{ disabled: saving }" @tap="submitEditor">{{ saving ? '保存中...' : '保存' }}</view>
         </view>
       </view>
     </view>
@@ -77,6 +77,7 @@ export default {
       statusBarStyle: '',
       navTitleStyle: '',
       editing: false,
+      saving: false,
       editor: { show: false, group: null, item: null, name: '' }
     }
   },
@@ -91,9 +92,12 @@ export default {
   methods: {
     noop() {},
     toggleEditing() {
+      if (this.saving) return
       this.editing = !this.editing
+      if (!this.editing) this.editor.show = false
     },
     goBack() {
+      if (this.saving) return
       const pages = getCurrentPages()
       if (pages.length > 1) {
         uni.navigateBack()
@@ -101,13 +105,16 @@ export default {
         uni.switchTab({ url: '/pages/mine/index' })
       }
     },
-    openAdd(g) {
-      this.editor = { show: true, group: g, item: null, name: '' }
+    openAdd(group) {
+      if (this.saving) return
+      this.editor = { show: true, group, item: null, name: '' }
     },
-    openEdit(g, it) {
-      this.editor = { show: true, group: g, item: it, name: it.name }
+    openEdit(group, item) {
+      if (this.saving) return
+      this.editor = { show: true, group, item, name: item.name }
     },
     closeEditor() {
+      if (this.saving) return
       this.editor.show = false
     },
     genKey() {
@@ -121,33 +128,67 @@ export default {
       return metaApi.saveGroup(key, list)
       // #endif
     },
+    async persistGroup(key, list) {
+      const r = await this.saveGroup(key, list)
+      const meta = r && r.meta ? r.meta : r
+      if (!meta || !Array.isArray(meta[key])) throw new Error('保存返回异常')
+      this.store.meta = meta
+    },
     async submitEditor() {
+      if (this.saving) return
       const name = this.editor.name.trim()
       if (!name) return uni.showToast({ icon: 'none', title: '请输入名称' })
-      const g = this.editor.group
-      const list = [...this.store.meta[g.key]]
-      if (this.editor.item) {
-        const t = list.find((x) => x.key === this.editor.item.key)
-        if (t) t.name = name
+      const group = this.editor.group
+      const current = this.store.meta[group.key] || []
+      const editingItem = this.editor.item
+      const duplicate = current.some((x) => {
+        if (editingItem && x.key === editingItem.key) return false
+        return String(x.name || '').trim().toLowerCase() === name.toLowerCase()
+      })
+      if (duplicate) return uni.showToast({ icon: 'none', title: '名称已存在' })
+      const list = current.map((x) => ({ ...x }))
+      if (editingItem) {
+        const target = list.find((x) => x.key === editingItem.key)
+        if (!target) return uni.showToast({ icon: 'none', title: '项目已不存在' })
+        target.name = name
       } else {
-        const item = g.hasColor
+        const item = group.hasColor
           ? { key: this.genKey(), name, color: '#94a3b8' }
           : { key: this.genKey(), name }
         list.push(item)
       }
-      this.store.meta = await this.saveGroup(g.key, list)
-      this.editor.show = false
-      uni.showToast({ icon: 'success', title: '已保存' })
+      this.saving = true
+      try {
+        await this.persistGroup(group.key, list)
+        this.editor.show = false
+        uni.showToast({ icon: 'success', title: '已保存' })
+      } catch (e) {
+        uni.showToast({ icon: 'none', title: e.message || '保存失败，请稍后重试' })
+      } finally {
+        this.saving = false
+      }
     },
-    onRemove(g, it) {
+    onRemove(group, item) {
+      if (this.saving) return
+      const current = this.store.meta[group.key] || []
+      if (current.length <= 1) {
+        return uni.showToast({ icon: 'none', title: '至少保留一项' })
+      }
       uni.showModal({
         title: '删除',
-        content: `确定删除「${it.name}」吗？已有账单会显示为其他。`,
+        content: `确定删除「${item.name}」吗？已有账单会显示为其他。`,
         success: async (r) => {
-          if (!r.confirm) return
-          const list = this.store.meta[g.key].filter((x) => x.key !== it.key)
-          this.store.meta = await this.saveGroup(g.key, list)
-          uni.showToast({ icon: 'success', title: '已删除' })
+          if (!r.confirm || this.saving) return
+          const list = current.filter((x) => x.key !== item.key)
+          this.saving = true
+          try {
+            await this.persistGroup(group.key, list)
+            uni.showToast({ icon: 'success', title: '已删除' })
+          } catch (e) {
+            uni.showToast({ icon: 'none', title: e.message || '删除失败，请稍后重试' })
+          } finally {
+            this.saving = false
+          }
         }
       })
     }
@@ -332,5 +373,6 @@ export default {
   font-weight: 600;
   &.cancel { background: var(--line, $line); color: var(--text-sub, $text-sub); }
   &.ok { background: var(--primary-btn-bg, $brand); color: var(--primary-btn-text, #fff); }
+  &.disabled { opacity: 0.6; }
 }
 </style>
