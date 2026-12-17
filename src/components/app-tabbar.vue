@@ -135,7 +135,7 @@ export default {
       const base = ICON_BASE[t.key] || 'home'
       const on = this.active === t.key
       if (this.theme === 'b') return `/static/tab/${base}${on ? '-dark' : '-brown'}.png`
-      return `/static/tab/${base}${on ? '-white' : ''}.png`
+      return `/static/tab/${base}${on ? '-blue' : ''}.png`
     },
     go(t) {
       if (t.key === this.active) return
