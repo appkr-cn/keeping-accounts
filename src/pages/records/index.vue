@@ -8,20 +8,25 @@
       </view>
     </view>
 
-    <!-- 月份栏：左侧选择月份，右侧上/下月箭头 -->
+    <!-- 月份栏：日期选择 — 视图胶囊 — 月份箭头 -->
     <view class="month-bar">
-      <picker mode="date" fields="month" :value="activeYm" :end="ym" @change="onMonthPick">
+      <picker class="month-picker" mode="date" fields="month" :value="activeYm" :end="ym" @change="onMonthPick">
         <view class="month-cur">
           <text class="month-label">{{ selectedMonthLabel }}</text>
           <text class="month-caret">▾</text>
         </view>
       </picker>
+      <view class="view-seg">
+        <view class="vs-item" :class="{ on: viewMode === 'flow' }" @tap="viewMode = 'flow'">流水</view>
+        <view class="vs-item" :class="{ on: viewMode === 'stats' }" @tap="viewMode = 'stats'">统计</view>
+      </view>
       <view class="month-arrows">
         <view class="ma-btn" @tap="prevMonth">‹</view>
         <view class="ma-btn" :class="{ disabled: !canNextMonth }" @tap="nextMonth">›</view>
       </view>
     </view>
 
+    <block v-if="viewMode === 'flow'">
     <!-- 当月汇总大卡：按当前标签展示支出 / 收入 / 愿望数据 -->
     <view class="sum-hero" :class="'is-' + active">
       <view class="sh-glow"></view>
@@ -150,7 +155,69 @@
 
         </view>
         <view v-if="!currentTargets.length" class="empty">暂无愿望</view>
-      </block>    </view>
+      </block>
+    </view>
+    </block>
+    <block v-else>
+      <!-- 统计视图：本月支出概览 -->
+      <view class="sum-hero is-expense">
+        <view class="sh-glow"></view>
+        <view class="sh-main">
+          <view class="sc-label">本月支出</view>
+          <view class="sc-num amount">¥{{ fmtMoney(monthExpenseTotal) }}</view>
+          <view class="sh-wish-meta">共 {{ statsCount }} 笔消费，日均 ¥{{ fmtMoney(statsDailyAvg) }}</view>
+        </view>
+        <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
+      </view>
+
+      <!-- 支出构成 -->
+      <view class="stats-card">
+        <view class="stats-head">
+          <view class="stats-title">支出构成</view>
+          <view class="stat-seg">
+            <view class="ss-item" :class="{ on: statMode === 'category' }" @tap="statMode = 'category'">按类别</view>
+            <view class="ss-item" :class="{ on: statMode === 'amount' }" @tap="statMode = 'amount'">按金额</view>
+          </view>
+        </view>
+        <view v-if="statsLegend.length" class="donut-wrap">
+          <view class="donut" :style="{ background: donutBg }">
+            <view class="donut-center">
+              <view class="donut-amt">¥{{ fmtMoney(monthExpenseTotal) }}</view>
+              <view class="donut-cap">本月支出</view>
+            </view>
+          </view>
+          <view class="legend">
+            <view v-for="it in statsLegend" :key="it.key" class="legend-row">
+              <view class="legend-dot" :style="{ background: it.color }"></view>
+              <text class="legend-name">{{ it.name }}</text>
+              <text class="legend-val">{{ statMode === 'category' ? it.percentText + '%' : '¥' + fmtMoney(it.amount) }}</text>
+            </view>
+          </view>
+        </view>
+        <view v-else class="stats-empty">本月暂无支出</view>
+      </view>
+
+      <!-- 支出类别排行 -->
+      <view v-if="statsLegend.length" class="stats-card">
+        <view class="stats-head">
+          <view class="stats-title">支出类别排行</view>
+        </view>
+        <view class="rank-list">
+          <view v-for="it in statsRanking" :key="it.key" class="rank-row">
+            <view class="rank-ico" :style="{ background: toneFromCat(it.key) }">{{ it.icon }}</view>
+            <view class="rank-main">
+              <view class="rank-top">
+                <text class="rank-name">{{ it.name }}</text>
+                <text class="rank-amt">¥{{ fmtMoney(it.amount) }}</text>
+              </view>
+              <view class="rank-pct">占比 {{ it.percentText }}%</view>
+              <view class="rank-track"><view class="rank-fill" :style="{ width: it.barWidth + '%', background: it.color }"></view></view>
+            </view>
+            <text class="rk-arrow">›</text>
+          </view>
+        </view>
+      </view>
+    </block>
 
     <!-- 底部导航（双端自绘，跟随双主题） -->
     <app-tabbar active="records" />
@@ -203,6 +270,8 @@ export default {
         { key: 'wish', name: '愿望' }
       ],
       selectedYm: '',
+      viewMode: 'flow',
+      statMode: 'category',
       recordShow: false,
       editItem: null,
       dialogTabs: ['expense'],
@@ -240,6 +309,72 @@ export default {
     balanceText() {
       const diff = this.monthIncomeTotal - this.monthExpenseTotal
       return diff < 0 ? '-¥' + fmtMoney(Math.abs(diff)) : '¥' + fmtMoney(diff)
+    },
+    statsCount() {
+      return this.monthExpenses.length
+    },
+    statsDays() {
+      const [y, m] = this.activeYm.split('-').map(Number)
+      return new Date(y, m, 0).getDate()
+    },
+    statsDailyAvg() {
+      return this.statsDays > 0 ? this.monthExpenseTotal / this.statsDays : 0
+    },
+    statsRanking() {
+      const totals = {}
+      this.monthExpenses.forEach((e) => {
+        const k = e.category || 'other'
+        totals[k] = (totals[k] || 0) + Number(e.amount || 0)
+      })
+      const total = this.monthExpenseTotal || 0
+      const palette = ['#4f9cf9', '#c5a3ff', '#8fe3bb', '#ffd56b', '#ff9f7a', '#7dd3fc']
+      return Object.keys(totals)
+        .filter((k) => totals[k] > 0)
+        .map((k) => {
+          const amount = totals[k]
+          const pct = total > 0 ? (amount / total) * 100 : 0
+          const name = this.catName(k)
+          return {
+            key: k,
+            name,
+            icon: this.catIcon(name, k),
+            amount,
+            percent: pct,
+            percentText: pct.toFixed(1),
+            barWidth: Math.max(2, pct)
+          }
+        })
+        .sort((a, b) => b.amount - a.amount)
+        .map((it, idx) => ({ ...it, color: palette[idx % palette.length] }))
+    },
+    statsLegend() {
+      const list = this.statsRanking
+      if (list.length <= 5) return list
+      const top = list.slice(0, 4)
+      const restAmount = list.slice(4).reduce((n, it) => n + it.amount, 0)
+      const total = this.monthExpenseTotal || 0
+      const pct = total > 0 ? (restAmount / total) * 100 : 0
+      return top.concat([{
+        key: '__other',
+        name: '其他',
+        icon: this.catIcon('其他', 'other'),
+        amount: restAmount,
+        percent: pct,
+        percentText: pct.toFixed(1),
+        barWidth: Math.max(2, pct),
+        color: '#ff9f7a'
+      }])
+    },
+    donutBg() {
+      const list = this.statsLegend
+      if (!list.length) return 'conic-gradient(#eaf2ff 0% 100%)'
+      let acc = 0
+      const stops = list.map((it, idx) => {
+        const start = acc
+        acc = idx === list.length - 1 ? 100 : acc + it.percent
+        return `${it.color} ${start.toFixed(2)}% ${acc.toFixed(2)}%`
+      })
+      return `conic-gradient(${stops.join(', ')})`
     },
     expenseGroups() {
       return this.groupBy(this.monthExpenses, 'expenseDate', 'createdAt', 'expense')
@@ -450,17 +585,45 @@ export default {
   letter-spacing: 2rpx;
 }
 .month-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   margin: 20rpx $sp-6 0;
   padding: 0 8rpx;
 }
+.month-picker { justify-self: start; }
 .month-cur {
   display: flex;
   align-items: center;
   gap: 8rpx;
 }
+.view-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4rpx 14rpx rgba(59, 130, 246, 0.08);
+}
+.vs-item {
+  height: 48rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--text-sub, $text-sub);
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+.vs-item.on {
+  background: var(--primary-btn-bg, $brand);
+  color: var(--primary-btn-text, #fff);
+  box-shadow: var(--shadow-soft, none);
+}
+.theme-b .view-seg { background: #fff4d6; box-shadow: none; }
 .month-label {
   font-size: 30rpx;
   font-weight: 800;
@@ -579,6 +742,191 @@ export default {
 }
 .theme-b .sh-mascot {
   filter: none;
+}
+/* 统计视图 */
+.stats-card {
+  margin: 24rpx $sp-6 0;
+  padding: 28rpx 32rpx;
+  border-radius: var(--radius-card, $radius-card);
+  background: var(--card, $card);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  box-shadow: var(--shadow-card, 0 8rpx 24rpx rgba(40, 70, 120, 0.06));
+}
+.stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+.stats-title {
+  font-size: 32rpx;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
+}
+.stat-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: var(--card-soft, #f1f7ff);
+}
+.ss-item {
+  height: 48rpx;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--text-sub, $text-sub);
+  white-space: nowrap;
+}
+.ss-item.on {
+  background: var(--primary-btn-bg, $brand);
+  color: var(--primary-btn-text, #fff);
+}
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 32rpx;
+  padding: 8rpx 0 4rpx;
+}
+.donut {
+  width: 260rpx;
+  height: 260rpx;
+  border-radius: 50%;
+  position: relative;
+  flex-shrink: 0;
+}
+.donut::after {
+  content: "";
+  position: absolute;
+  inset: 52rpx;
+  border-radius: 50%;
+  background: var(--card, #fff);
+}
+.donut-center {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.donut-amt {
+  font-size: 28rpx;
+  font-weight: 900;
+  color: var(--text-main, $text-main);
+  white-space: nowrap;
+  letter-spacing: -0.5rpx;
+}
+.donut-cap {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--text-muted, $text-muted);
+}
+.legend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--text-main, $text-main);
+}
+.legend-dot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 50%;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+.legend-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.legend-val {
+  color: var(--text-sub, $text-sub);
+  white-space: nowrap;
+  margin-left: 12rpx;
+}
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+.rank-ico {
+  width: 76rpx;
+  height: 76rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36rpx;
+  flex-shrink: 0;
+}
+.rank-main {
+  flex: 1;
+  min-width: 0;
+}
+.rank-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.rank-name {
+  font-size: 26rpx;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
+}
+.rank-amt {
+  font-size: 26rpx;
+  font-weight: 900;
+  color: var(--text-main, $text-main);
+  white-space: nowrap;
+}
+.rank-pct {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: var(--text-muted, $text-muted);
+}
+.rank-track {
+  height: 10rpx;
+  margin-top: 10rpx;
+  border-radius: 999rpx;
+  background: var(--line-soft, #eef4fc);
+  overflow: hidden;
+}
+.rank-fill {
+  height: 100%;
+  border-radius: 999rpx;
+}
+.rk-arrow {
+  font-size: 34rpx;
+  color: var(--text-muted, #b8c4d6);
+  flex-shrink: 0;
+}
+.stats-empty {
+  padding: 48rpx 0;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--text-muted, $text-muted);
 }
 .tab-row {
   display: flex;
