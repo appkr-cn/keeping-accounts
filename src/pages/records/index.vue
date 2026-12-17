@@ -407,6 +407,27 @@ export default {
     // #ifdef MP
     try { uni.hideTabBar({ animation: false, fail() {} }) } catch (e) {}
     // #endif
+    const pendView = this.store.recordsView
+    const pendCat = this.store.recordsCategory
+    if (pendView === 'flow' || pendView === 'stats') {
+      this.viewMode = pendView
+      this.store.recordsView = ''
+    }
+    if (pendCat) {
+      this.store.recordsCategory = ''
+      if (this.viewMode === 'stats') {
+        const cat = pendCat
+        const goCat = (retry = 0) => {
+          setTimeout(() => {
+            uni.navigateTo({
+              url: '/pages/category-detail/index?ym=' + encodeURIComponent(this.activeYm) + '&category=' + encodeURIComponent(cat),
+              fail: () => { if (retry < 4) setTimeout(() => goCat(retry + 1), 250) }
+            })
+          }, retry === 0 ? 300 : 0)
+        }
+        goCat()
+      }
+    }
     if (this.store.recordsYm && this.store.recordsYm <= this.ym) this.selectedYm = this.store.recordsYm
     if (this.store.ready) loadAll()
     if (this.viewMode === 'stats') this.$nextTick(() => setTimeout(() => this.drawDonut(), 80))
