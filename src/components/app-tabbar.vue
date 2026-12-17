@@ -89,7 +89,7 @@ import { loadAll } from '@/h5/store.h5.js'
 import { store, loadAll, requireLogin } from '@/mp/store.mp.js'
 // #endif
 import { themeState } from '@/shared/theme.js'
-import RecordDialog from '@/components/record-dialog.vue'
+import RecordDialog from '@/components/global/GlobalRecordDialog.vue'
 
 const ROUTES = {
   home: '/pages/dashboard/index',

@@ -1,5 +1,7 @@
 <template>
   <view class="page-wrap" :class="'theme-' + theme">
+    <GlobalSkeleton v-if="!store.ready" variant="accounts" active-tab="accounts" :status-bar-style="statusBarStyle" />
+    <block v-else>
     <!-- 顶部 -->
     <view class="top">
       <view :style="statusBarStyle"></view>
@@ -30,76 +32,66 @@
       </view>
 
       <!-- 银行账户（数据来自设置字典） -->
-      <view class="sec-head">
-        <text class="sec-title">银行账户</text>
-        <text class="sec-hint">¥{{ fmt(bankTotal) }}</text>
-      </view>
-      <view class="card acc-card">
-        <view class="acc-row tappable" v-for="(b, i) in bankList" :key="b.key" @tap="openBalanceEdit(b)">
-          <view class="acc-ico" :style="{ background: accTone(b.key, i) }">{{ accIcon(b.key) }}</view>
-          <view class="acc-main">
-            <view class="acc-name">{{ b.name }}</view>
-            <view class="acc-sub">可用余额 · 点击可改</view>
-          </view>
-          <view class="acc-val amount">¥{{ fmt(b.balance) }}</view>
-        </view>
-        <view v-if="!bankList.length" class="empty">暂无银行账户</view>
-      </view>
+      <GlobalAccountList
+        title="银行账户"
+        :hint="'¥' + fmt(bankTotal)"
+        :items="bankList"
+        :offset="0"
+        empty-text="暂无银行账户"
+        @item-tap="openBalanceEdit"
+      />
 
       <!-- 电子钱包（数据来自设置字典） -->
-      <view class="sec-head">
-        <text class="sec-title">电子钱包</text>
-        <text class="sec-hint">¥{{ fmt(walletTotal) }}</text>
-      </view>
-      <view class="card acc-card">
-        <view class="acc-row tappable" v-for="(b, i) in walletList" :key="b.key" @tap="openBalanceEdit(b)">
-          <view class="acc-ico" :style="{ background: accTone(b.key, i + 4) }">{{ accIcon(b.key) }}</view>
-          <view class="acc-main">
-            <view class="acc-name">{{ b.name }}</view>
-            <view class="acc-sub">可用余额 · 点击可改</view>
-          </view>
-          <view class="acc-val amount">¥{{ fmt(b.balance) }}</view>
-        </view>
-        <view v-if="!walletList.length" class="empty">暂无电子钱包</view>
-      </view>
+      <GlobalAccountList
+        title="电子钱包"
+        :hint="'¥' + fmt(walletTotal)"
+        :items="walletList"
+        :offset="4"
+        empty-text="暂无电子钱包"
+        @item-tap="openBalanceEdit"
+      />
+
       <!-- 信用卡待还 -->
-      <view class="sec-head sec-head-dash">
-        <text class="sec-title">信用卡待还</text>
-        <text class="sec-hint">¥{{ fmt(creditTotal) }}</text>
-      </view>
-      <view class="card acc-card">
-        <view class="credit-item" v-for="b in creditList" :key="b.key">
-          <view class="acc-row tappable credit-row" @tap="toggleCredit(b.key)">
-            <view class="acc-ico credit-ico">💳</view>
-            <view class="acc-main">
-              <view class="acc-name">{{ b.name }}</view>
-              <view class="acc-sub">卡债 · 待还金额</view>
-            </view>
-            <view class="credit-right">
-              <view class="acc-val amount debt">¥{{ fmt(debtOf(b)) }}</view>
-              <text class="credit-arrow" :class="{ open: expandedCard === b.key }">›</text>
-            </view>
-          </view>
-          <view v-if="expandedCard === b.key" class="repay-panel">
-            <view v-if="paymentsOf(b.key).length">
-              <view
-                class="repay-item"
-                v-for="p in paymentsOf(b.key)"
-                :key="p._id"
-                @longpress="onDeletePayment(p)"
-              >
-                <view class="repay-main">
-                  <view class="repay-note">{{ p.note || '信用卡还款' }}</view>
-                  <view class="repay-sub">{{ accName(p.sourceAccount) }} · {{ p.payDate }}</view>
-                </view>
-                <view class="repay-amt amount">-¥{{ fmt(p.amount) }}</view>
+      <GlobalAccountList
+        title="信用卡待还"
+        :hint="'¥' + fmt(creditTotal)"
+        :items="creditList"
+        dashed
+        empty-text="暂无信用卡"
+      >
+        <template #row="{ item: b }">
+          <view class="credit-item">
+            <view class="acc-row tappable credit-row" @tap="toggleCredit(b.key)">
+              <view class="acc-ico credit-ico">💳</view>
+              <view class="acc-main">
+                <view class="acc-name">{{ b.name }}</view>
+                <view class="acc-sub">卡债 · 待还金额</view>
+              </view>
+              <view class="credit-right">
+                <view class="acc-val amount debt">¥{{ fmt(debtOf(b)) }}</view>
+                <text class="credit-arrow" :class="{ open: expandedCard === b.key }">›</text>
               </view>
             </view>
-            <view v-else class="repay-empty">暂无还款记录</view>
+            <view v-if="expandedCard === b.key" class="repay-panel">
+              <view v-if="paymentsOf(b.key).length">
+                <view
+                  class="repay-item"
+                  v-for="p in paymentsOf(b.key)"
+                  :key="p._id"
+                  @longpress="onDeletePayment(p)"
+                >
+                  <view class="repay-main">
+                    <view class="repay-note">{{ p.note || '信用卡还款' }}</view>
+                    <view class="repay-sub">{{ accName(p.sourceAccount) }} · {{ p.payDate }}</view>
+                  </view>
+                  <view class="repay-amt amount">-¥{{ fmt(p.amount) }}</view>
+                </view>
+              </view>
+              <view v-else class="repay-empty">暂无还款记录</view>
+            </view>
           </view>
-        </view>
-        <view v-if="!creditList.length" class="empty">暂无信用卡</view>
-      </view>
+        </template>
+      </GlobalAccountList>
     </view>
     <!-- 填写当前余额弹窗（仅银行账户与电子钱包） -->
     <view v-if="balEdit.show" class="bal-mask" @tap="closeBalanceEdit">
@@ -136,6 +128,7 @@
       </view>
     </view>
     <app-tabbar active="accounts" />
+    </block>
   </view>
 </template>
 
@@ -151,10 +144,14 @@ import { creditApi, balanceApi } from '@/mp/api/index.mp.js'
 import { metaMaps } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, fmtMoney, catTone } from '@/shared/theme.js'
+import GlobalAccountList from '@/components/global/GlobalAccountList.vue'
+import GlobalSkeleton from '@/components/global/GlobalSkeleton.vue'
 import AppTabbar from '@/components/app-tabbar.vue'
 
 export default {
   components: {
+    GlobalAccountList,
+    GlobalSkeleton,
     AppTabbar
   },
   data() {
@@ -411,37 +408,7 @@ export default {
   filter: none;
 }
 
-/* 分区标题 */
-.sec-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 30rpx 4rpx 14rpx;
-}
-.sec-head-dash {
-  margin-top: 40rpx;
-  padding-top: 26rpx;
-  border-top: 2rpx dashed var(--line, #d7dde6);
-}
-.theme-a .sec-head-dash {
-  border-top-color: #a9c9f0;
-}
-.sec-title {
-  font-size: 30rpx;
-  font-weight: 800;
-  color: var(--text-main, $text-main);
-}
-.sec-hint {
-  font-size: 28rpx;
-  font-weight: 800;
-  letter-spacing: 0.5rpx;
-  color: var(--text-main, $text-main);
-  font-variant-numeric: tabular-nums;
-}
-.theme-b .sec-hint { color: #2b2b2b; }
-.acc-card {
-  padding: 8rpx 24rpx;
-}
+/* 信用卡行（插槽内容） */
 .acc-row {
   display: flex;
   align-items: center;
@@ -493,12 +460,6 @@ export default {
   flex-shrink: 0;
 }
 .acc-val.debt { color: var(--danger, #ef4444); }
-.empty {
-  text-align: center;
-  color: var(--text-muted, $text-muted);
-  font-size: $fs-sub;
-  padding: 28rpx 0;
-}
 .credit-item {
   border-bottom: 1rpx solid var(--line-soft, $line-soft);
 }

@@ -3,81 +3,97 @@
     <view class="rd-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
       <!-- 头部 tab -->
       <view class="rd-head">
-        <view class="rd-tabs">
-          <view
-            v-for="t in visibleTabs"
-            :key="t.key"
-            class="rd-tab"
-            :class="{ active: formType === t.key, [t.key]: true }"
-            @tap="switchType(t.key)"
-          >{{ t.name }}</view>
-        </view>
+        <slot name="tabs" :tabs="visibleTabs" :active="formType" :switch="switchType">
+          <view class="rd-tabs">
+            <view
+              v-for="t in visibleTabs"
+              :key="t.key"
+              class="rd-tab"
+              :class="{ active: formType === t.key, [t.key]: true }"
+              @tap="switchType(t.key)"
+            >{{ t.name }}</view>
+          </view>
+        </slot>
       </view>
 
       <scroll-view scroll-y class="rd-body">
         <!-- 金额 -->
-        <view class="rd-amount">
-          <text class="rd-symbol">¥</text>
-          <input
-            class="rd-amount-input"
-            type="digit"
-            v-model="amount"
-            placeholder="0.00"
-            :focus="amountFocus"
-            placeholder-class="rd-ph"
-          />
-          <!-- 截图识别（仅支出/收入） -->
-          <view
-            v-if="formType === 'expense' || formType === 'income'"
-            class="rd-ocr"
-            @tap="chooseImage"
-          >
-            <text>{{ recognizing ? ocrStage : '📷 识别' }}</text>
+        <slot name="amount" :amount="amount" :form-type="formType" :recognizing="recognizing">
+          <view class="rd-amount">
+            <text class="rd-symbol">¥</text>
+            <input
+              class="rd-amount-input"
+              type="digit"
+              v-model="amount"
+              placeholder="0.00"
+              :focus="amountFocus"
+              placeholder-class="rd-ph"
+            />
+            <!-- 截图识别（仅支出/收入） -->
+            <view
+              v-if="formType === 'expense' || formType === 'income'"
+              class="rd-ocr"
+              @tap="chooseImage"
+            >
+              <text>{{ recognizing ? ocrStage : '📷 识别' }}</text>
+            </view>
           </view>
-        </view>
+        </slot>
 
         <!-- 支出：分类 -->
-        <view v-if="formType === 'expense'" class="rd-section">
-          <view class="rd-sec-title">分类</view>
-          <view class="rd-grid">
-            <view
-              v-for="c in categories"
-              :key="c.key"
-              class="rd-chip"
-              :class="{ on: category === c.key }"
-              :style="category === c.key ? { background: c.color, borderColor: c.color } : {}"
-              @tap="category = c.key"
-            >{{ c.name }}</view>
-          </view>
-        </view>
+        <template v-if="formType === 'expense'">
+          <slot name="category" :categories="categories" :active="category">
+            <view class="rd-section">
+              <view class="rd-sec-title">分类</view>
+              <view class="rd-grid">
+                <view
+                  v-for="c in categories"
+                  :key="c.key"
+                  class="rd-chip"
+                  :class="{ on: category === c.key }"
+                  :style="category === c.key ? { background: c.color, borderColor: c.color } : {}"
+                  @tap="category = c.key"
+                >{{ c.name }}</view>
+              </view>
+            </view>
+          </slot>
+        </template>
 
         <!-- 收入：来源 -->
-        <view v-if="formType === 'income'" class="rd-section">
-          <view class="rd-sec-title">来源</view>
-          <view class="rd-grid cols-3">
-            <view
-              v-for="s in sources"
-              :key="s.key"
-              class="rd-chip"
-              :class="{ on: source === s.key }"
-              @tap="source = s.key"
-            >{{ s.name }}</view>
-          </view>
-        </view>
+        <template v-if="formType === 'income'">
+          <slot name="source" :sources="sources" :active="source">
+            <view class="rd-section">
+              <view class="rd-sec-title">来源</view>
+              <view class="rd-grid cols-3">
+                <view
+                  v-for="s in sources"
+                  :key="s.key"
+                  class="rd-chip"
+                  :class="{ on: source === s.key }"
+                  @tap="source = s.key"
+                >{{ s.name }}</view>
+              </view>
+            </view>
+          </slot>
+        </template>
 
         <!-- 支出/收入：资金账户 -->
-        <view v-if="formType === 'expense' || formType === 'income'" class="rd-section">
-          <view class="rd-sec-title">账户</view>
-          <view class="rd-grid cols-2">
-            <view
-              v-for="a in accounts"
-              :key="a.key"
-              class="rd-chip"
-              :class="{ on: accountType === a.key }"
-              @tap="accountType = a.key"
-            >{{ a.name }}</view>
-          </view>
-        </view>
+        <template v-if="formType === 'expense' || formType === 'income'">
+          <slot name="accounts" :accounts="accounts" :active="accountType">
+            <view class="rd-section">
+              <view class="rd-sec-title">账户</view>
+              <view class="rd-grid cols-2">
+                <view
+                  v-for="a in accounts"
+                  :key="a.key"
+                  class="rd-chip"
+                  :class="{ on: accountType === a.key }"
+                  @tap="accountType = a.key"
+                >{{ a.name }}</view>
+              </view>
+            </view>
+          </slot>
+        </template>
 
         <!-- 还款：入账卡 + 资金来源 -->
         <block v-if="formType === 'repayment'">
@@ -140,26 +156,35 @@
           </view>
         </block>
 
+        <!-- 扩展区域 -->
+        <slot name="extra" :form-type="formType" />
+
         <!-- 日期 -->
-        <view class="rd-section">
-          <view class="rd-sec-title">日期</view>
-          <picker mode="date" :value="date" @change="onDateChange" class="rd-picker">
-            <view class="rd-input rd-date">{{ date }}</view>
-          </picker>
-        </view>
+        <slot name="date" :date="date">
+          <view class="rd-section">
+            <view class="rd-sec-title">日期</view>
+            <picker mode="date" :value="date" @change="onDateChange" class="rd-picker">
+              <view class="rd-input rd-date">{{ date }}</view>
+            </picker>
+          </view>
+        </slot>
 
         <!-- 备注 -->
-        <view class="rd-section">
-          <view class="rd-sec-title">备注</view>
-          <input class="rd-input" v-model="note" placeholder="收款方 / 明细备注（选填）" placeholder-class="rd-ph" />
-        </view>
+        <slot name="note" :note="note">
+          <view class="rd-section">
+            <view class="rd-sec-title">备注</view>
+            <input class="rd-input" v-model="note" placeholder="收款方 / 明细备注（选填）" placeholder-class="rd-ph" />
+          </view>
+        </slot>
       </scroll-view>
 
       <!-- 底部按钮 -->
-      <view class="rd-foot">
-        <view class="rd-btn cancel" @tap="onClose">取消</view>
-        <view class="rd-btn save" @tap="onSave">{{ editId ? '保存修改' : '保存' }}</view>
-      </view>
+      <slot name="footer" :save-text="editId ? '保存修改' : '保存'" :on-save="onSave" :on-close="onClose">
+        <view class="rd-foot">
+          <view class="rd-btn cancel" @tap="onClose">取消</view>
+          <view class="rd-btn save" @tap="onSave">{{ editId ? '保存修改' : '保存' }}</view>
+        </view>
+      </slot>
     </view>
   </view>
 </template>

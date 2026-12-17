@@ -1,5 +1,7 @@
 <template>
   <view class="page-wrap" :class="'theme-' + theme">
+    <GlobalSkeleton v-if="!store.ready" variant="category" :show-tabbar="false" :status-bar-style="statusBarStyle" />
+    <block v-else>
     <view class="top">
       <view :style="statusBarStyle"></view>
       <view class="nav-row" :style="navTitleStyle">
@@ -9,41 +11,26 @@
     </view>
 
     <view class="body">
-      <view class="sum-hero is-expense">
-        <view class="sh-glow"></view>
-        <view class="sh-main">
-          <view class="sc-label">本月支出 · {{ categoryName }}</view>
-          <view class="sc-num amount">¥{{ fmtMoney(totalAmount) }}</view>
-          <view class="sh-sub">共 {{ itemCount }} 笔 · 占本月支出 {{ percentText }}%</view>
-        </view>
-        <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
-      </view>
+      <GlobalSummaryCard tone="expense">
+        <template #label>本月支出 · {{ categoryName }}</template>
+        <template #default>¥{{ fmtMoney(totalAmount) }}</template>
+        <template #sub>共 {{ itemCount }} 笔 · 占本月支出 {{ percentText }}%</template>
+      </GlobalSummaryCard>
 
       <view class="list-head">
         <view class="list-title">明细列表</view>
         <view class="list-month">{{ monthLabel }}</view>
       </view>
 
-      <view v-if="groups.length" class="list-wrap">
-        <view v-for="g in groups" :key="g.date" class="day-group">
-          <view class="day-head">
-            <text class="day-date">{{ g.dateLabel }}</text>
-            <text class="day-total">-¥{{ fmtMoney(g.total) }}</text>
-          </view>
-          <view class="day-list">
-            <view v-for="e in g.items" :key="e._id" class="card rec-card">
-              <view class="ri-dot" :style="{ background: categoryTone }">{{ categoryIcon }}</view>
-              <view class="ri-main">
-                <view class="ri-note">{{ e.note || categoryName }}</view>
-                <view class="ri-sub">{{ categoryName }} · {{ accName(e.accountType) }}</view>
-              </view>
-              <view class="ri-amount">-¥{{ fmtMoney(e.amount) }}</view>
-            </view>
-          </view>
-        </view>
+      <view class="list-wrap">
+        <GlobalRecordList
+          variant="plain"
+          :groups="listGroups"
+          :empty-text="'该月暂无' + categoryName + '支出'"
+        />
       </view>
-      <view v-else class="empty">该月暂无{{ categoryName }}支出</view>
     </view>
+    </block>
   </view>
 </template>
 
@@ -57,8 +44,12 @@ import { store, loadAll } from '@/mp/store.mp.js'
 import { metaMaps } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, catIcon, catToneByKey, fmtMoney } from '@/shared/theme.js'
+import GlobalSummaryCard from '@/components/global/GlobalSummaryCard.vue'
+import GlobalRecordList from '@/components/global/GlobalRecordList.vue'
+import GlobalSkeleton from '@/components/global/GlobalSkeleton.vue'
 
 export default {
+  components: { GlobalSummaryCard, GlobalRecordList, GlobalSkeleton },
   data() {
     return {
       store,
@@ -125,6 +116,21 @@ export default {
           g.items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
           return g
         })
+    },
+    listGroups() {
+      return this.groups.map((g) => ({
+        key: g.date,
+        date: g.dateLabel,
+        totalText: this.fmtMoney(g.total),
+        items: g.items.map((e) => ({
+          _id: e._id,
+          icon: this.categoryIcon,
+          tone: this.categoryTone,
+          note: e.note || this.categoryName,
+          sub: this.categoryName + ' · ' + this.accName(e.accountType),
+          amountText: '-¥' + this.fmtMoney(e.amount)
+        }))
+      }))
     }
   },
   onLoad(options) {
@@ -210,87 +216,6 @@ export default {
 .body {
   padding-bottom: 20rpx;
 }
-.sum-hero {
-  margin: 24rpx $sp-6 0;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 248rpx;
-  padding: 28rpx 32rpx 28rpx 40rpx;
-  border-radius: var(--radius-card, $radius-card);
-  background: var(--hero-bg, linear-gradient(135deg, #7dbeff 0%, #4f9cf9 55%, #3b82f6 100%));
-  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
-  box-shadow: var(--shadow-card, none);
-}
-.sh-glow {
-  position: absolute;
-  right: -80rpx;
-  top: -120rpx;
-  width: 300rpx;
-  height: 300rpx;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  pointer-events: none;
-}
-.theme-b .sh-glow { background: rgba(255, 200, 61, 0.25); }
-.sh-main {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: calc(100% - 220rpx);
-}
-.sc-label {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  height: 40rpx;
-  padding: 0 16rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.28);
-  box-sizing: border-box;
-  font-size: 24rpx;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
-  white-space: nowrap;
-}
-.sum-hero.is-expense .sc-label { color: #ef4444; }
-.theme-a .sum-hero .sc-label { color: #ffffff; }
-.theme-b .sc-label { background: rgba(255, 244, 214, 0.85); }
-.sc-num {
-  margin-top: 24rpx;
-  font-size: 56rpx;
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: -1.5rpx;
-  color: #111827;
-  white-space: nowrap;
-}
-.theme-a .sc-num { color: #ffffff; }
-.sh-sub {
-  margin-top: 14rpx;
-  font-size: 22rpx;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
-  white-space: nowrap;
-}
-.sh-mascot {
-  position: absolute;
-  right: 16rpx;
-  bottom: 10rpx;
-  width: 216rpx;
-  height: 216rpx;
-  z-index: 1;
-  filter: drop-shadow(0 8rpx 12rpx rgba(0, 0, 0, 0.14));
-}
-.theme-b .sh-mascot { filter: none; }
-
 .list-head {
   display: flex;
   align-items: center;
@@ -308,92 +233,4 @@ export default {
   color: var(--text-sub, $text-sub);
 }
 .list-wrap { padding: 0 $sp-6; }
-.day-group {
-  margin-bottom: $sp-5;
-  padding-left: 26rpx;
-  position: relative;
-}
-.day-group::before {
-  content: '';
-  position: absolute;
-  left: 4rpx;
-  top: 12rpx;
-  bottom: 6rpx;
-  width: 4rpx;
-  border-radius: 4rpx;
-  background: var(--line, $line);
-}
-.day-group:last-child::before { bottom: 0; }
-.day-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4rpx 0 12rpx;
-}
-.day-date {
-  font-size: 26rpx;
-  font-weight: 700;
-  color: var(--text-sub, $text-sub);
-}
-.day-total {
-  font-size: 26rpx;
-  font-weight: 800;
-  color: #ef4444;
-}
-.day-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-}
-.rec-card {
-  display: flex;
-  align-items: center;
-  padding: $sp-5;
-}
-.ri-dot {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: var(--icon-radius, 50%);
-  border: var(--icon-border-w, 0rpx) solid var(--icon-border, transparent);
-  box-shadow: var(--icon-shadow, none);
-  background: var(--brand-soft, $brand);
-  color: var(--text-main, $text-main);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 36rpx;
-  margin-right: 20rpx;
-  flex-shrink: 0;
-}
-.ri-main { flex: 1; min-width: 0; }
-.ri-note {
-  font-size: $fs-body;
-  color: var(--text-main, $text-main);
-  font-weight: 600;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ri-sub {
-  font-size: $fs-sub;
-  color: var(--text-sub, $text-sub);
-  margin-top: 6rpx;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.ri-amount {
-  font-size: $fs-action;
-  font-weight: 700;
-  color: #ef4444;
-  flex-shrink: 0;
-  margin-left: 16rpx;
-}
-.theme-b .ri-amount { font-weight: 900; }
-.empty {
-  text-align: center;
-  color: var(--text-muted, $text-muted);
-  font-size: $fs-sub;
-  padding: 80rpx 0;
-}
 </style>
