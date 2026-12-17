@@ -3,6 +3,35 @@ import uni from '@dcloudio/vite-plugin-uni'
 import fs from 'fs'
 import path from 'path'
 
+// 编译后把根目录 cloudfunctions 同步到 dist（CLI 编译默认不拷贝云函数）
+function syncCloudFunctions() {
+  return {
+    name: 'sync-cloud-functions',
+    closeBundle() {
+      const targets = [
+        path.resolve(__dirname, 'dist/dev/mp-weixin/cloudfunctions'),
+        path.resolve(__dirname, 'dist/build/mp-weixin/cloudfunctions')
+      ]
+      const srcDir = path.resolve(__dirname, 'cloudfunctions')
+      if (!fs.existsSync(srcDir)) return
+      const copy = (s, d) => {
+        if (!fs.existsSync(s)) return
+        fs.mkdirSync(d, { recursive: true })
+        fs.readdirSync(s).forEach((name) => {
+          if (name === 'node_modules') return
+          const sp = path.join(s, name)
+          const dp = path.join(d, name)
+          if (fs.statSync(sp).isDirectory()) copy(sp, dp)
+          else fs.copyFileSync(sp, dp)
+        })
+      }
+      targets.forEach((t) => {
+        if (fs.existsSync(path.dirname(t))) copy(srcDir, t)
+      })
+    }
+  }
+}
+
 // 开发态：把 /api 转发到本地后端（npm run server:dev，默认 3102）；生产态由后端 express 直接托管 H5 产物。
 const BACKEND_TARGET = process.env.BACKEND_TARGET || 'http://127.0.0.1:3102'
 
@@ -23,5 +52,5 @@ export default defineConfig({
       }
     }
   },
-  plugins: [uni()]
+  plugins: [uni(), syncCloudFunctions()]
 })

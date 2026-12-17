@@ -126,6 +126,153 @@
     <app-tabbar active="mine" />
     <!-- #endif -->
 
+    <!-- #ifdef MP-WEIXIN -->
+    <view class="top">
+      <view :style="statusBarStyle"></view>
+      <view class="nav-title" :style="navTitleStyle">我的</view>
+    </view>
+
+    <view class="body">
+      <!-- 未登录 -->
+      <view v-if="!store.logged" class="guest">
+        <view class="guest-logo">¥</view>
+        <view class="guest-name">来上亿笔</view>
+        <view class="guest-desc">记好每一笔，奔向一个亿</view>
+        <button class="wx-login-btn" @tap="openLogin">
+          <text class="wx-icon">微</text> 微信登录
+        </button>
+        <view class="mock-tip">当前为模拟数据，登录后同步你的专属账本</view>
+        <view class="quote-card">
+          <view class="quote-mark">"</view>
+          <view class="quote-text">{{ quote }}</view>
+        </view>
+      </view>
+
+      <!-- 已登录 -->
+      <view v-else>
+        <view class="card user-card" @tap="openProfile">
+          <view class="avatar">
+            <image v-if="user.avatarUrl" :src="user.avatarUrl" class="avatar-img" mode="aspectFill" />
+            <text v-else class="avatar-ph">{{ (user.nickname || '用').slice(0, 1) }}</text>
+          </view>
+          <view class="user-info">
+            <view class="user-name-row">
+              <text class="user-name">{{ user.nickname || '微信用户' }}</text>
+              <text v-if="user.phone" class="user-phone">{{ maskPhone(user.phone) }}</text>
+            </view>
+            <view class="user-sub">点击可编辑个人资料</view>
+          </view>
+          <view class="user-arrow">›</view>
+        </view>
+
+        <!-- 数据概览 -->
+        <view class="card stat-card">
+          <view class="stat-cell">
+            <view class="stat-num amount">{{ store.expenses.length }}</view>
+            <view class="stat-label">支出笔数</view>
+          </view>
+          <view class="stat-cell">
+            <view class="stat-num amount">{{ store.incomes.length }}</view>
+            <view class="stat-label">收入笔数</view>
+          </view>
+          <view class="stat-cell">
+            <view class="stat-num amount">{{ store.wishes.length }}</view>
+            <view class="stat-label">目标数</view>
+          </view>
+        </view>
+
+        <!-- 功能 -->
+        <view class="card menu-card">
+          <view class="menu-item" @tap="openTaxonomy">
+            <text class="menu-icon">🗂️</text>
+            <text class="menu-name">分类与账户管理</text>
+            <text class="menu-arrow">›</text>
+          </view>
+          <view class="menu-item" @tap="loadAllData">
+            <text class="menu-icon">🔄</text>
+            <text class="menu-name">同步云端数据</text>
+            <text class="menu-arrow">›</text>
+          </view>
+          <view class="menu-item" @tap="openProfile">
+            <text class="menu-icon">📱</text>
+            <text class="menu-name">{{ user.phone ? '修改手机号' : '绑定手机号' }}</text>
+            <text class="menu-state">{{ user.phone ? '已绑定' : '未绑定' }}</text>
+            <text class="menu-arrow">›</text>
+          </view>
+        </view>
+
+        <view class="quote-card">
+          <view class="quote-mark">"</view>
+          <view class="quote-text">{{ quote }}</view>
+        </view>
+
+        <view class="logout-btn" @tap="onLogout">退出登录</view>
+        <view class="logout-tip">退出后保留本地缓存，下次登录自动同步</view>
+      </view>
+    </view>
+
+    <!-- 登录弹窗 -->
+    <view v-if="loginShow" class="mask" @tap="closeLogin" @touchmove.stop.prevent="noop">
+      <view class="login-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
+        <view class="lc-title">微信登录</view>
+        <view class="lc-tip">请先选择头像并确认昵称</view>
+
+        <button class="avatar-pick" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+          <image v-if="avatarUrl" :src="avatarUrl" class="avatar-pick-img" mode="aspectFill" />
+          <view v-else class="avatar-pick-ph">
+            <text class="camera">📷</text>
+            <text class="ap-text">点击选择头像</text>
+          </view>
+        </button>
+
+        <view class="nick-row">
+          <text class="nick-label">昵称</text>
+          <input
+            type="nickname"
+            class="nick-input"
+            v-model="nickname"
+            placeholder="点击获取微信昵称"
+            @blur="onNickBlur"
+          />
+        </view>
+
+        <view class="lc-btns">
+          <view class="lc-btn cancel" @tap="closeLogin">取消</view>
+          <button class="lc-btn ok" @tap="doLogin">登录</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 资料编辑弹窗 -->
+    <view v-if="profileShow" class="mask" @tap="profileShow = false" @touchmove.stop.prevent="noop">
+      <view class="login-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
+        <view class="lc-title">编辑资料</view>
+
+        <button class="avatar-pick" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+          <image v-if="avatarUrl" :src="avatarUrl" class="avatar-pick-img" mode="aspectFill" />
+          <view v-else class="avatar-pick-ph">
+            <text class="camera">📷</text>
+            <text class="ap-text">更换头像</text>
+          </view>
+        </button>
+
+        <view class="nick-row">
+          <text class="nick-label">昵称</text>
+          <input class="nick-input" v-model="nickname" placeholder="输入昵称" />
+        </view>
+
+        <view class="nick-row">
+          <text class="nick-label">手机号</text>
+          <input class="nick-input" type="number" maxlength="11" v-model="phoneInput" placeholder="手动输入 11 位手机号" />
+        </view>
+
+        <view class="lc-btns">
+          <view class="lc-btn cancel" @tap="profileShow = false">取消</view>
+          <view class="lc-btn ok" @tap="saveProfile">保存</view>
+        </view>
+      </view>
+    </view>
+    <!-- #endif -->
   </view>
 </template>
 
@@ -319,6 +466,162 @@ export default {
 }
 // #endif
 
+// #ifdef MP-WEIXIN
+import { store, loadAll, loginWith, logout, refreshUser } from '@/mp/store.mp.js'
+import { userApi } from '@/mp/api/index.mp.js'
+import { getNav } from '@/shared/nav.js'
+
+const QUOTES = [
+  '你不理财，财不理你；记账，是理财的第一步。',
+  '复利是世界第八大奇迹，懂它的人赚它，不懂的人付它。',
+  '别人恐惧时贪婪，别人贪婪时恐惧。',
+  '你永远赚不到认知以外的钱，先把账记明白。',
+  '省下的就是赚到的，小钱也能滚成一个亿。',
+  '现金流是血液，记账就是给财务做体检。',
+  '长期主义不是坚持重复，而是持续做正确的小事。',
+  '别让今天的冲动消费，偷走明天的财务自由。'
+]
+
+export default {
+  data() {
+    return {
+      store,
+      statusBarStyle: '',
+      navTitleStyle: '',
+      quote: QUOTES[new Date().getDate() % QUOTES.length],
+      loginShow: false,
+      profileShow: false,
+      avatarUrl: '',
+      nickname: '',
+      phoneInput: '',
+      loginAttempts: 0
+    }
+  },
+  computed: {
+    user() {
+      return this.store.user || {}
+    }
+  },
+  onLoad() {
+    const nav = getNav()
+    this.statusBarStyle = 'height:' + nav.statusBar + 'px'
+    this.navTitleStyle = 'height:' + nav.navBar + 'px'
+    loadAll()
+  },
+  onShow() {
+    if (this.store.logged) refreshUser()
+  },
+  methods: {
+    noop() {},
+    openTaxonomy() {
+      uni.navigateTo({ url: '/pages/settings/taxonomy/index' })
+    },
+    maskPhone(p) {
+      return p ? p.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : ''
+    },
+    openLogin() {
+      this.avatarUrl = ''
+      this.nickname = ''
+      this.loginAttempts = 0
+      this.loginShow = true
+    },
+    closeLogin() {
+      this.loginShow = false
+    },
+    onChooseAvatar(e) {
+      this.avatarUrl = e.detail.avatarUrl || ''
+    },
+    onNickBlur(e) {
+      if (e.detail.value) this.nickname = e.detail.value
+    },
+    async doLogin() {
+      // 校验头像/昵称；2 次未获取则跳过直接登录
+      if (!this.avatarUrl || !this.nickname.trim()) {
+        this.loginAttempts++
+        if (this.loginAttempts < 2) {
+          return uni.showToast({ icon: 'none', title: '请先点击选择头像并确认昵称' })
+        }
+      }
+      uni.showLoading({ title: '登录中…', mask: true })
+      try {
+        // 1. 调用云函数 login 获取 openid（云函数自动种测试数据）
+        const loginRes = await userApi.login()
+        const openid = loginRes.openid
+        // 2. 保存头像昵称（没获取到则用默认）
+        const profile = {
+          nickname: this.nickname.trim() || '微信用户',
+          avatarUrl: this.avatarUrl || ''
+        }
+        try {
+          await userApi.register(profile)
+        } catch (e) {}
+        // 3. 写入本地并拉取云端
+        await loginWith({ openid, ...profile })
+        uni.hideLoading()
+        this.loginShow = false
+        uni.showToast({ icon: 'success', title: '登录成功' })
+        // 延迟由首页/记录页拉取
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '登录失败，请重试' })
+      }
+    },
+    openProfile() {
+      if (!this.store.logged) return
+      this.avatarUrl = this.user.avatarUrl || ''
+      this.nickname = this.user.nickname || ''
+      this.phoneInput = this.user.phone || ''
+      this.profileShow = true
+    },
+    async saveProfile() {
+      const profile = {
+        nickname: this.nickname.trim() || '微信用户',
+        avatarUrl: this.avatarUrl || this.user.avatarUrl || ''
+      }
+      try {
+        await userApi.register(profile)
+        // 手机号
+        if (this.phoneInput) {
+          if (!/^1\d{10}$/.test(this.phoneInput)) {
+            return uni.showToast({ icon: 'none', title: '请输入正确的 11 位手机号' })
+          }
+          await userApi.bindPhone(this.phoneInput)
+        }
+        await refreshUser()
+        // 同步本地用户对象
+        const u = { ...this.store.user, ...profile }
+        if (this.phoneInput) u.phone = this.phoneInput
+        uni.setStorageSync('account_user', u)
+        this.store.user = u
+        this.profileShow = false
+        uni.showToast({ icon: 'success', title: '已保存' })
+        loadAll(true)
+      } catch (e) {
+        uni.showToast({ icon: 'none', title: e.message || '保存失败' })
+      }
+    },
+    async loadAllData() {
+      uni.showLoading({ title: '同步中…', mask: true })
+      await loadAll(true)
+      await refreshUser()
+      uni.hideLoading()
+      uni.showToast({ icon: 'success', title: '同步完成' })
+    },
+    onLogout() {
+      uni.showModal({
+        title: '退出登录',
+        content: '退出后保留本地缓存，确定退出？',
+        success: (r) => {
+          if (r.confirm) {
+            logout()
+            uni.showToast({ icon: 'none', title: '已退出' })
+          }
+        }
+      })
+    }
+  }
+}
+// #endif
 </script>
 
 <style lang="scss" scoped>

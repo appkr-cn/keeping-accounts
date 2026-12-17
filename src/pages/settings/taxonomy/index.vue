@@ -61,6 +61,10 @@
 import { store } from '@/h5/store.h5.js'
 import { api } from '@/h5/api/index.h5.js'
 // #endif
+// #ifdef MP-WEIXIN
+import { store } from '@/mp/store.mp.js'
+import { metaApi } from '@/mp/meta/index.mp.js'
+// #endif
 import { META_GROUPS } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState } from '@/shared/theme.js'
@@ -112,6 +116,9 @@ export default {
     async saveGroup(key, list) {
       // #ifdef H5
       return api.saveGroup(key, list)
+      // #endif
+      // #ifdef MP-WEIXIN
+      return metaApi.saveGroup(key, list)
       // #endif
     },
     async submitEditor() {
