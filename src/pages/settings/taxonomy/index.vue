@@ -198,17 +198,18 @@ export default {
 
 <style lang="scss" scoped>
 .page-wrap {
-  padding-top: 24rpx;
+  padding-top: 0;
 }
 .top {
-  background: var(--card, $card);
-  margin: 0 $sp-6;
-  padding: $sp-6;
-  border-radius: var(--radius-card, $radius-card);
-  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
-  box-shadow: var(--shadow-card, none);
+  background: transparent;
+  margin: 0;
+  padding: 0 $sp-6;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
 }
 .nav-row {
+  margin-top: 76rpx;
   display: flex;
   align-items: center;
 }
