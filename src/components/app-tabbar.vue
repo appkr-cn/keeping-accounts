@@ -65,7 +65,8 @@
 
     <!-- 中间 ＋：绑定记一笔（压在弧线与导航栏之上） -->
     <view class="tb-plus" @tap.stop="openPlus">
-      <text class="tb-plus-ico">＋</text>
+      <view class="tb-plus-bar tb-plus-bar-h"></view>
+      <view class="tb-plus-bar tb-plus-bar-v"></view>
     </view>
 
     <!-- 记一笔弹窗 -->
@@ -247,11 +248,22 @@ export default {
     transform: translateX(-50%) scale(0.94);
   }
 }
-.tb-plus-ico {
-  font-size: 54rpx;
-  font-weight: 700;
-  line-height: 1;
-  margin-top: -4rpx;
+.tb-plus-bar {
+  position: absolute;
+  background: currentColor;
+  border-radius: 999rpx;
+}
+.tb-plus-bar-h {
+  left: 26rpx;
+  top: 43rpx;
+  width: 40rpx;
+  height: 6rpx;
+}
+.tb-plus-bar-v {
+  left: 43rpx;
+  top: 26rpx;
+  width: 6rpx;
+  height: 40rpx;
 }
 
 /* A · 晴空蓝：选中项蓝色胶囊底 + 白图标 + 蓝字 */
