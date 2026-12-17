@@ -851,7 +851,7 @@ export default {
 <style lang="scss" scoped>
 .page-wrap {
   padding-top: 24rpx;
-  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 .top {
   padding: 0 $sp-6;

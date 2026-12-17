@@ -447,7 +447,7 @@ export default {
 
 <style lang="scss" scoped>
 .page-wrap {
-  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
 }
 
 /* ---------- 顶部 ---------- */
