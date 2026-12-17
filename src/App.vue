@@ -1,5 +1,5 @@
 <script>
-// #ifdef MP-WEIXIN
+// #ifdef MP
 import { initCloud } from '@/mp/api/index.mp.js'
 // #endif
 import { applyTabBar, themeState } from '@/shared/theme.js'
@@ -13,7 +13,7 @@ export default {
     try {
       applyTabBar(themeState.current)
     } catch (e) {}
-    // #ifdef MP-WEIXIN
+    // #ifdef MP
     try {
       initCloud()
     } catch (e) {

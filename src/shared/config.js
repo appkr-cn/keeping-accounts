@@ -3,6 +3,8 @@
 export const CLOUD_ENV = 'cloud1-d1gk29slr090379c3'
 // 云函数名
 export const FN_NAME = 'accounting'
+// 抖音小程序等无云开发环境时使用的 HTTP 接口根地址（留空则走云函数）
+export const MP_HTTP_BASE = ''
 
 // ---------- 默认字典种子 ----------
 // 说明：分类 / 账户等字典可在「设置 - 分类与账户管理」二级页增删改。

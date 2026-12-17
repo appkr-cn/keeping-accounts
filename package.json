@@ -8,6 +8,8 @@
     "build": "npm run build:h5",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:mp-toutiao": "uni -p mp-toutiao",
+    "build:mp-toutiao": "uni build -p mp-toutiao",
     "server:dev": "node --watch server/src/index.js",
     "server:start": "node server/src/index.js",
     "release": "node deploy/release.mjs",

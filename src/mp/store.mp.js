@@ -1,74 +1,60 @@
-// 小程序云端账本数据层：登录态 + 云函数 + 公共 mock，网络失败用本地缓存兜底。
-// 状态单例复用 shared/state.js，不重复定义。
+// 小程序账本数据层：登录态 + 云端接口 + 公共示例，网络失败用本地缓存兜底。
+// 状态单例复用 shared/state.js，不重复定义；页面不直接关心微信 / 抖音差异。
 import { store, applyData } from '@/shared/state.js'
 import {
-  expenseApi, incomeApi, balanceApi, creditApi, wishApi,
-  userApi, fetchPublicMock, getUser, setUser, clearUser, isLoggedIn,
-  getCache, setCache
+  allApi, userApi, fetchPublicMock,
+  getUser, setUser, clearUser, isLoggedIn, getCache, setCache
 } from '@/mp/api/index.mp.js'
 import { metaApi } from '@/mp/meta/index.mp.js'
+import { defaultMeta } from '@/shared/config.js'
 
-// 从云端拉取全部数据
-async function loadCloud() {
-  const [exp, inc, bal, credit, wishes, stats] = await Promise.all([
-    expenseApi.list(),
-    incomeApi.list(),
-    balanceApi.list(),
-    creditApi.list(),
-    wishApi.list(),
-    expenseApi.stats()
-  ])
-  const d = {
-    expenses: exp.items || [],
-    incomes: inc.items || [],
-    balances: bal.items || [],
-    creditPayments: credit.items || [],
-    wishes: wishes.items || [],
-    stats: {
-      monthExpense: stats.monthExpense,
-      monthIncome: stats.monthIncome,
-      categoryBreakdown: stats.categoryBreakdown || [],
-      sevenDays: stats.sevenDays || []
-    }
+const emptyStats = () => ({ monthExpense: '0.00', monthIncome: '0.00', categoryBreakdown: [], sevenDays: [] })
+
+function normalizeData(m) {
+  return {
+    expenses: m.expenses || [],
+    incomes: m.incomes || [],
+    balances: m.balances || [],
+    initialBalances: m.initialBalances || [],
+    balanceHistory: m.balanceHistory || [],
+    creditPayments: m.creditPayments || [],
+    wishes: m.wishes || [],
+    stats: m.stats || emptyStats(),
+    meta: m.meta || store.meta || defaultMeta()
   }
+}
+
+// 从云端拉取全部数据（/api/all 聚合接口，与 H5 同一数据口径）
+async function loadCloud() {
+  const r = await allApi.get()
+  const d = normalizeData(r)
   applyData(d)
   setCache({ ...d, _t: Date.now() })
   store.isMock = false
   return d
 }
 
-// 未登录：拉取公共测试 mock
+// 未登录：拉取公共示例数据
 async function loadMock() {
   const m = await fetchPublicMock()
-  const d = {
-    expenses: m.expenses || [],
-    incomes: m.incomes || [],
-    balances: m.balances || [],
-    creditPayments: m.creditPayments || [],
-    wishes: m.wishes || [],
-    stats: m.stats || { monthExpense: '0.00', monthIncome: '0.00', categoryBreakdown: [], sevenDays: [] }
-  }
+  const d = normalizeData({ ...m, meta: store.meta || defaultMeta() })
   applyData(d)
+  setCache({ ...d, _t: Date.now() })
   store.isMock = true
   return d
 }
 
-// 首次/统一加载：登录走云端（失败重试在 api 层），未登录走 mock；无网时用缓存
-export async function loadAllMp(force = false) {
+export async function loadAllMp(/* force */) {
   store.user = getUser()
   store.logged = isLoggedIn()
   store.loading = true
   try {
     store.meta = await metaApi.getMeta()
-    if (store.logged) {
-      await loadCloud()
-    } else {
-      await loadMock()
-    }
+    if (store.logged) await loadCloud()
+    else await loadMock()
   } catch (e) {
-    // 网络失败：用本地缓存兜底
     const c = getCache()
-    if (c && !force) {
+    if (c) {
       applyData(c)
       store.isMock = !store.logged
     }
@@ -80,7 +66,6 @@ export async function loadAllMp(force = false) {
   return store
 }
 
-// 登录：记录用户并拉取云端
 export async function loginWithMp(profile) {
   const u = { ...(getUser() || {}), ...profile }
   setUser(u)

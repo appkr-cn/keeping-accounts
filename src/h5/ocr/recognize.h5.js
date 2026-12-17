@@ -1,8 +1,7 @@
 // H5 截图识别封装：经本地中转代理 /api/ocr 调用火山方舟豆包视觉模型（Key 不下发前端）。
 // 与小程序端的 utils/recognize.js（云函数 OCR）互相独立，互不影响。
 
-const ACCOUNT_KEYS = ['wechat', 'bank_card', 'bocom_credit', 'cgb_credit']
-const VALID_CATS = ['food', 'transport', 'snack', 'daily', 'entertainment', 'medical', 'clothes', 'electronics', 'pet', 'other']
+import { parseOcrContent } from '@/shared/ocr.js'
 
 // 选一张图片并读取为 dataURL（base64）
 function pickImageDataUrl() {
@@ -28,30 +27,9 @@ function pickImageDataUrl() {
   })
 }
 
-// 解析方舟返回的 message.content，提取记账字段
+// 解析方舟返回的 message.content（逻辑收敛到 shared/ocr.js）
 function parseContent(txt) {
-  let text = String(txt || '').trim()
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
-  if (fence) text = fence[1].trim()
-  const brace = text.match(/\{[\s\S]*\}/)
-  if (!brace) throw new Error('模型未返回有效 JSON')
-  const obj = JSON.parse(brace[0])
-
-  let amount = obj.amount != null ? String(obj.amount).replace(/[^\d.]/g, '') : ''
-  if (amount) {
-    const n = Number(amount)
-    amount = !isNaN(n) && n > 0 ? n.toFixed(2) : ''
-  }
-  const accountType = ACCOUNT_KEYS.includes(obj.accountType) ? obj.accountType : 'wechat'
-  const category = VALID_CATS.includes(obj.category) ? obj.category : ''
-
-  return {
-    amount: amount || null,
-    note: String(obj.note || '').slice(0, 30),
-    accountType,
-    category,
-    type: obj.type === 'income' ? 'income' : 'expense'
-  }
+  return parseOcrContent(txt)
 }
 
 /**

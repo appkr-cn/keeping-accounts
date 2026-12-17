@@ -1,4 +1,4 @@
-// 自定义导航栏尺寸：状态栏高度 + 导航内容区高度（与微信胶囊按钮对齐）
+// 自定义导航栏尺寸：状态栏高度 + 导航内容区高度（微信对齐胶囊，其他小程序回退默认高度）
 export function getNav() {
   let statusBar = 20
   let navBar = 44
@@ -6,8 +6,10 @@ export function getNav() {
   try {
     const sys = uni.getSystemInfoSync()
     statusBar = sys.statusBarHeight || 20
-    // #ifdef MP-WEIXIN
-    const menu = uni.getMenuButtonBoundingClientRect()
+    // #ifdef MP
+    const menu = typeof uni.getMenuButtonBoundingClientRect === 'function'
+      ? uni.getMenuButtonBoundingClientRect()
+      : null
     if (menu && menu.height) {
       // 导航内容高度 = 胶囊高度 + 胶囊上下间距 ×2
       navBar = (menu.top - statusBar) * 2 + menu.height

@@ -126,7 +126,7 @@
     <app-tabbar active="mine" />
     <!-- #endif -->
 
-    <!-- #ifdef MP-WEIXIN -->
+    <!-- #ifdef MP -->
     <view class="top">
       <view :style="statusBarStyle"></view>
       <view class="nav-title" :style="navTitleStyle">我的</view>
@@ -139,82 +139,146 @@
         <view class="guest-name">来上亿笔</view>
         <view class="guest-desc">记好每一笔，奔向一个亿</view>
         <button class="wx-login-btn" @tap="openLogin">
-          <text class="wx-icon">微</text> 微信登录
+          <text class="wx-icon">{{ platformIcon }}</text> {{ platformName }}登录
         </button>
-        <view class="mock-tip">当前为模拟数据，登录后同步你的专属账本</view>
-        <view class="quote-card">
-          <view class="quote-mark">"</view>
-          <view class="quote-text">{{ quote }}</view>
-        </view>
+        <view class="mock-tip">当前为示例数据，登录后同步你的专属账本</view>
       </view>
 
       <!-- 已登录 -->
-      <view v-else>
-        <view class="card user-card" @tap="openProfile">
-          <view class="avatar">
-            <image v-if="user.avatarUrl" :src="user.avatarUrl" class="avatar-img" mode="aspectFill" />
-            <text v-else class="avatar-ph">{{ (user.nickname || '用').slice(0, 1) }}</text>
+      <view v-else class="card user-card" @tap="openProfile">
+        <view class="avatar">
+          <image v-if="user.avatarUrl" :src="user.avatarUrl" class="avatar-img" mode="aspectFill" />
+          <text v-else class="avatar-ph">{{ (user.nickname || '用').slice(0, 1) }}</text>
+        </view>
+        <view class="user-info">
+          <view class="user-name-row">
+            <text class="user-name">{{ user.nickname || (platformName + '用户') }}</text>
+            <text v-if="user.phone" class="user-phone">{{ maskPhone(user.phone) }}</text>
           </view>
-          <view class="user-info">
-            <view class="user-name-row">
-              <text class="user-name">{{ user.nickname || '微信用户' }}</text>
-              <text v-if="user.phone" class="user-phone">{{ maskPhone(user.phone) }}</text>
+          <view class="user-sub">点击可编辑个人资料</view>
+        </view>
+        <view class="user-arrow">›</view>
+      </view>
+
+      <!-- 统计 -->
+      <view class="card stat-card">
+        <view class="stat-cell">
+          <view class="stat-ico">
+            <text class="stat-emoji">📅</text>
+          </view>
+          <view class="stat-info">
+            <view class="stat-label">记账天数</view>
+            <view class="stat-num-row">
+              <text class="stat-num amount">{{ recordDays }}</text>
+              <text class="stat-unit">天</text>
             </view>
-            <view class="user-sub">点击可编辑个人资料</view>
-          </view>
-          <view class="user-arrow">›</view>
-        </view>
-
-        <!-- 数据概览 -->
-        <view class="card stat-card">
-          <view class="stat-cell">
-            <view class="stat-num amount">{{ store.expenses.length }}</view>
-            <view class="stat-label">支出笔数</view>
-          </view>
-          <view class="stat-cell">
-            <view class="stat-num amount">{{ store.incomes.length }}</view>
-            <view class="stat-label">收入笔数</view>
-          </view>
-          <view class="stat-cell">
-            <view class="stat-num amount">{{ store.wishes.length }}</view>
-            <view class="stat-label">目标数</view>
           </view>
         </view>
-
-        <!-- 功能 -->
-        <view class="card menu-card">
-          <view class="menu-item" @tap="openTaxonomy">
-            <text class="menu-icon">🗂️</text>
-            <text class="menu-name">分类与账户管理</text>
-            <text class="menu-arrow">›</text>
+        <view class="stat-cell">
+          <view class="stat-ico">
+            <text class="stat-emoji">📋</text>
           </view>
-          <view class="menu-item" @tap="loadAllData">
-            <text class="menu-icon">🔄</text>
-            <text class="menu-name">同步云端数据</text>
-            <text class="menu-arrow">›</text>
-          </view>
-          <view class="menu-item" @tap="openProfile">
-            <text class="menu-icon">📱</text>
-            <text class="menu-name">{{ user.phone ? '修改手机号' : '绑定手机号' }}</text>
-            <text class="menu-state">{{ user.phone ? '已绑定' : '未绑定' }}</text>
-            <text class="menu-arrow">›</text>
+          <view class="stat-info">
+            <view class="stat-label">记账笔数</view>
+            <view class="stat-num-row">
+              <text class="stat-num amount">{{ recordCount }}</text>
+              <text class="stat-unit">笔</text>
+            </view>
           </view>
         </view>
+      </view>
 
-        <view class="quote-card">
-          <view class="quote-mark">"</view>
-          <view class="quote-text">{{ quote }}</view>
+      <!-- 留一笔横幅 -->
+      <view class="write-banner">
+        <view class="wb-left">
+          <view class="wb-title">来上亿笔</view>
+          <view class="wb-sub">记好每一笔，奔向一个亿</view>
+          <view class="wb-line"></view>
         </view>
+        <image class="wb-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
+      </view>
 
+      <!-- 功能 -->
+      <view class="card menu-card">
+        <view class="menu-item" @tap="openTaxonomy">
+          <text class="menu-icon">🗂️</text>
+          <text class="menu-name">分类与字典管理</text>
+          <text class="menu-arrow">›</text>
+        </view>
+        <view class="menu-item style-item">
+          <text class="menu-icon">🎨</text>
+          <text class="menu-name">界面风格</text>
+          <view class="seg">
+            <view class="seg-btn" :class="{ on: theme === 'a' }" @tap.stop="selectTheme('a')">
+              <text class="seg-emoji">☁️</text>晴空蓝
+            </view>
+            <view class="seg-btn" :class="{ on: theme === 'b' }" @tap.stop="selectTheme('b')">
+              <text class="seg-emoji">🎨</text>奶油黄
+            </view>
+          </view>
+        </view>
+        <view v-if="store.logged" class="menu-item" @tap="loadAllData">
+          <text class="menu-icon">🔄</text>
+          <text class="menu-name">同步云端数据</text>
+          <text class="menu-arrow">›</text>
+        </view>
+        <view v-if="store.logged" class="menu-item" @tap="openProfile">
+          <text class="menu-icon">📱</text>
+          <text class="menu-name">{{ user.phone ? '修改手机号' : '绑定手机号' }}</text>
+          <text class="menu-state">{{ user.phone ? '已绑定' : '未绑定' }}</text>
+          <text class="menu-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- 数据管理 -->
+      <view class="card data-card">
+        <view class="data-head">
+          <view>
+            <view class="data-title">数据管理</view>
+          </view>
+          <view v-if="sampleCount > 0" class="data-badge">含示例 {{ sampleCount }} 条</view>
+        </view>
+        <view class="data-grid">
+          <view class="data-btn" @tap="onBackup">
+            <text class="db-ico">📤</text>
+            <text class="db-name">备份账单</text>
+            <text class="db-tip">导出 JSON 文件</text>
+          </view>
+          <view class="data-btn" @tap="onImport">
+            <text class="db-ico">📥</text>
+            <text class="db-name">导入账单</text>
+            <text class="db-tip">从 JSON 恢复</text>
+          </view>
+          <view class="data-btn" :class="{ disabled: hasAny }" @tap="onLoadSample">
+            <text class="db-ico">🧪</text>
+            <text class="db-name">载入示例</text>
+            <text class="db-tip">{{ hasAny ? '已有数据时不可用' : '仅空账本可用' }}</text>
+          </view>
+          <view class="data-btn" :class="{ disabled: sampleCount === 0 }" @tap="onClearSample">
+            <text class="db-ico">🧹</text>
+            <text class="db-name">清空示例</text>
+            <text class="db-tip">只删示例数据</text>
+          </view>
+        </view>
+        <view class="data-danger" :class="{ disabled: !hasAny }" @tap="onClearAll">
+          <text class="dd-ico">🗑️</text>
+          <text class="dd-name">清空全部</text>
+          <text class="dd-tip">删除全部账单并重置字典</text>
+        </view>
+      </view>
+
+      <!-- 已登录底部 -->
+      <view v-if="store.logged">
         <view class="logout-btn" @tap="onLogout">退出登录</view>
         <view class="logout-tip">退出后保留本地缓存，下次登录自动同步</view>
       </view>
     </view>
+    <view class="ver-foot">v{{ appVersion }}</view>
 
     <!-- 登录弹窗 -->
     <view v-if="loginShow" class="mask" @tap="closeLogin" @touchmove.stop.prevent="noop">
       <view class="login-card" @tap.stop="noop" @touchmove.stop.prevent="noop">
-        <view class="lc-title">微信登录</view>
+        <view class="lc-title">{{ platformName }}登录</view>
         <view class="lc-tip">请先选择头像并确认昵称</view>
 
         <button class="avatar-pick" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
@@ -277,6 +341,7 @@
 </template>
 
 <script>
+import { ledgerRecordDays, ledgerRecordCount, ledgerSampleCount } from '@/shared/ledger.js'
 // #ifdef H5
 import { store, loadAll } from '@/h5/store.h5.js'
 import { dataApi } from '@/h5/api/index.h5.js'
@@ -297,20 +362,10 @@ export default {
   },
   computed: {
     theme() { return themeState.current },
-    recordDays() {
-      const set = new Set()
-      ;(this.store.expenses || []).forEach((e) => { if (e.expenseDate) set.add(e.expenseDate) })
-      ;(this.store.incomes || []).forEach((it) => { if (it.incomeDate) set.add(it.incomeDate) })
-      return set.size
-    },
-    recordCount() {
-      return (this.store.expenses || []).length + (this.store.incomes || []).length
-    },
+    recordDays() { return ledgerRecordDays(this.store) },
+    recordCount() { return ledgerRecordCount(this.store) },
     hasAny() { return ledgerHasAnyData() },
-    sampleCount() {
-      const keys = ['expenses', 'incomes', 'creditPayments', 'wishes']
-      return keys.reduce((n, k) => n + (this.store[k] || []).filter((it) => it && it.isSample).length, 0)
-    }
+    sampleCount() { return ledgerSampleCount(this.store) }
   },
   onLoad() {
     const nav = getNav()
@@ -466,21 +521,13 @@ export default {
 }
 // #endif
 
-// #ifdef MP-WEIXIN
+// #ifdef MP
 import { store, loadAll, loginWith, logout, refreshUser } from '@/mp/store.mp.js'
-import { userApi } from '@/mp/api/index.mp.js'
+import { userApi, dataApi } from '@/mp/api/index.mp.js'
+import { getPlatformName } from '@/mp/platform.mp.js'
+import { ledgerHasAnyData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'
-
-const QUOTES = [
-  '你不理财，财不理你；记账，是理财的第一步。',
-  '复利是世界第八大奇迹，懂它的人赚它，不懂的人付它。',
-  '别人恐惧时贪婪，别人贪婪时恐惧。',
-  '你永远赚不到认知以外的钱，先把账记明白。',
-  '省下的就是赚到的，小钱也能滚成一个亿。',
-  '现金流是血液，记账就是给财务做体检。',
-  '长期主义不是坚持重复，而是持续做正确的小事。',
-  '别让今天的冲动消费，偷走明天的财务自由。'
-]
+import { themeState, setTheme } from '@/shared/theme.js'
 
 export default {
   data() {
@@ -488,7 +535,7 @@ export default {
       store,
       statusBarStyle: '',
       navTitleStyle: '',
-      quote: QUOTES[new Date().getDate() % QUOTES.length],
+      appVersion: __APP_VERSION__,
       loginShow: false,
       profileShow: false,
       avatarUrl: '',
@@ -498,9 +545,16 @@ export default {
     }
   },
   computed: {
+    theme() { return themeState.current },
+    platformName() { return getPlatformName() },
+    platformIcon() { return getPlatformName() === '抖音' ? '抖' : '微' },
     user() {
       return this.store.user || {}
-    }
+    },
+    recordDays() { return ledgerRecordDays(this.store) },
+    recordCount() { return ledgerRecordCount(this.store) },
+    hasAny() { return ledgerHasAnyData() },
+    sampleCount() { return ledgerSampleCount(this.store) }
   },
   onLoad() {
     const nav = getNav()
@@ -515,6 +569,33 @@ export default {
     noop() {},
     openTaxonomy() {
       uni.navigateTo({ url: '/pages/settings/taxonomy/index' })
+    },
+    selectTheme(k) {
+      setTheme(k)
+    },
+    confirmModal(title, content, confirmText = '确定') {
+      return new Promise((resolve) => {
+        uni.showModal({
+          title,
+          content,
+          confirmText,
+          success: (r) => resolve(!!r.confirm),
+          fail: () => resolve(false)
+        })
+      })
+    },
+    ensureLoggedInForData() {
+      if (!this.store.logged) {
+        uni.showToast({ icon: 'none', title: '请先登录后操作' })
+        return false
+      }
+      return true
+    },
+    copyBackupText(text) {
+      uni.setClipboardData({
+        data: text,
+        success: () => uni.showToast({ icon: 'success', title: '备份 JSON 已复制' })
+      })
     },
     maskPhone(p) {
       return p ? p.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : ''
@@ -549,7 +630,7 @@ export default {
         const openid = loginRes.openid
         // 2. 保存头像昵称（没获取到则用默认）
         const profile = {
-          nickname: this.nickname.trim() || '微信用户',
+          nickname: this.nickname.trim() || (this.platformName + '用户'),
           avatarUrl: this.avatarUrl || ''
         }
         try {
@@ -575,7 +656,7 @@ export default {
     },
     async saveProfile() {
       const profile = {
-        nickname: this.nickname.trim() || '微信用户',
+        nickname: this.nickname.trim() || (this.platformName + '用户'),
         avatarUrl: this.avatarUrl || this.user.avatarUrl || ''
       }
       try {
@@ -606,6 +687,153 @@ export default {
       await refreshUser()
       uni.hideLoading()
       uni.showToast({ icon: 'success', title: '同步完成' })
+    },
+    async onBackup() {
+      if (!this.ensureLoggedInForData()) return
+      uni.showLoading({ title: '导出中…', mask: true })
+      try {
+        const res = await dataApi.backup()
+        const payload = {
+          app: res.app || 'keeping-accounts',
+          version: res.version || 1,
+          exportedAt: res.exportedAt || new Date().toISOString(),
+          data: res.data || {}
+        }
+        const text = JSON.stringify(payload, null, 2)
+        const d = new Date()
+        const pad = (n) => String(n).padStart(2, '0')
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+        const fileName = `keeping-accounts-backup-${stamp}.json`
+        const wxapi = typeof wx !== 'undefined' ? wx : null
+        if (!wxapi || !wxapi.env || !wxapi.getFileSystemManager) {
+          uni.hideLoading()
+          return this.copyBackupText(text)
+        }
+        const filePath = `${wxapi.env.USER_DATA_PATH}/${fileName}`
+        wxapi.getFileSystemManager().writeFile({
+          filePath,
+          data: text,
+          encoding: 'utf8',
+          success: () => {
+            uni.hideLoading()
+            if (wxapi.shareFileMessage) {
+              wxapi.shareFileMessage({
+                filePath,
+                fileName,
+                success: () => uni.showToast({ icon: 'success', title: '备份已导出' }),
+                fail: () => this.copyBackupText(text)
+              })
+            } else {
+              this.copyBackupText(text)
+            }
+          },
+          fail: () => {
+            uni.hideLoading()
+            this.copyBackupText(text)
+          }
+        })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '导出失败' })
+      }
+    },
+    onImport() {
+      if (!this.ensureLoggedInForData()) return
+      const wxapi = typeof wx !== 'undefined' ? wx : null
+      if (!wxapi || !wxapi.chooseMessageFile || !wxapi.getFileSystemManager) {
+        return uni.showToast({ icon: 'none', title: '当前环境不支持选择文件' })
+      }
+      wxapi.chooseMessageFile({
+        count: 1,
+        type: 'file',
+        extension: ['json'],
+        success: (res) => {
+          const file = res.tempFiles && res.tempFiles[0]
+          if (!file) return
+          wxapi.getFileSystemManager().readFile({
+            filePath: file.path,
+            encoding: 'utf8',
+            success: async (r) => {
+              let payload = null
+              try {
+                payload = JSON.parse(r.data)
+              } catch (e) {
+                return uni.showToast({ icon: 'none', title: '不是有效的 JSON 文件' })
+              }
+              if (!payload || payload.app !== 'keeping-accounts' || !payload.data) {
+                return uni.showToast({ icon: 'none', title: '备份文件格式不正确' })
+              }
+              const ok = await this.confirmModal('导入账单', '将用备份文件覆盖当前全部账单（含示例与手动添加），不可恢复，确定继续？', '覆盖导入')
+              if (!ok) return
+              uni.showLoading({ title: '导入中…', mask: true })
+              try {
+                const out = await dataApi.importBackup(payload)
+                await loadAll(true)
+                uni.hideLoading()
+                const c = (out && out.stats) || {}
+                const n = (x) => (x && x.add) || 0
+                uni.showToast({ icon: 'none', title: `已导入：支出${n(c.expenses)} 收入${n(c.incomes)} 还款${n(c.creditPayments)} 愿望${n(c.wishes)}` })
+              } catch (e) {
+                uni.hideLoading()
+                uni.showToast({ icon: 'none', title: e.message || '导入失败' })
+              }
+            },
+            fail: () => uni.showToast({ icon: 'none', title: '读取文件失败' })
+          })
+        },
+        fail: (err) => {
+          if (err && /cancel/i.test(err.errMsg || '')) return
+          uni.showToast({ icon: 'none', title: '选择文件失败' })
+        }
+      })
+    },
+    async onLoadSample() {
+      if (!this.ensureLoggedInForData()) return
+      if (this.hasAny) return uni.showToast({ icon: 'none', title: '已有数据时不可载入示例' })
+      const ok = await this.confirmModal('载入示例', '当前账本为空，将写入示例数据（带示例标记，可随时清空），确定继续？')
+      if (!ok) return
+      uni.showLoading({ title: '载入中…', mask: true })
+      try {
+        await dataApi.loadSample()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '示例数据已载入' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '载入失败' })
+      }
+    },
+    async onClearSample() {
+      if (!this.ensureLoggedInForData()) return
+      if (this.sampleCount === 0) return uni.showToast({ icon: 'none', title: '当前没有示例数据' })
+      const ok = await this.confirmModal('清空示例', `将删除 ${this.sampleCount} 条示例数据，你手动添加的记录不受影响，确定继续？`, '清空示例')
+      if (!ok) return
+      uni.showLoading({ title: '清理中…', mask: true })
+      try {
+        await dataApi.clearSample()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '示例数据已清空' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '清理失败' })
+      }
+    },
+    async onClearAll() {
+      if (!this.ensureLoggedInForData()) return
+      if (!this.hasAny) return uni.showToast({ icon: 'none', title: '账本已经是空的' })
+      const ok = await this.confirmModal('清空全部', '将删除全部账单（含示例与手动添加），并把分类、账户字典恢复默认，不可恢复，确定继续？', '全部删除')
+      if (!ok) return
+      uni.showLoading({ title: '清空中…', mask: true })
+      try {
+        await dataApi.clearAll()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '已清空全部数据' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '清空失败' })
+      }
     },
     onLogout() {
       uni.showModal({
@@ -856,6 +1084,7 @@ export default {
   flex-shrink: 0;
 }
 .stat-svg { width: 36rpx; height: 36rpx; display: block; }
+.stat-emoji { font-size: 34rpx; line-height: 1; }
 .stat-info {
   min-width: 0;
   display: flex;

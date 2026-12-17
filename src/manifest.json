@@ -22,6 +22,16 @@
       "subPackages": true
     }
   },
+  "mp-toutiao": {
+    "appid": "tt0000000000000000",
+    "setting": {
+      "urlCheck": false,
+      "es6": true,
+      "minified": true,
+      "postcss": true
+    },
+    "usingComponents": true
+  },
   "vueVersion": "3",
   "uniStatistics": {
     "enable": false

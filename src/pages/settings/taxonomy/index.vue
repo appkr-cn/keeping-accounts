@@ -61,7 +61,7 @@
 import { store } from '@/h5/store.h5.js'
 import { api } from '@/h5/api/index.h5.js'
 // #endif
-// #ifdef MP-WEIXIN
+// #ifdef MP
 import { store } from '@/mp/store.mp.js'
 import { metaApi } from '@/mp/meta/index.mp.js'
 // #endif
@@ -117,7 +117,7 @@ export default {
       // #ifdef H5
       return api.saveGroup(key, list)
       // #endif
-      // #ifdef MP-WEIXIN
+      // #ifdef MP
       return metaApi.saveGroup(key, list)
       // #endif
     },

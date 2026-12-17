@@ -1,15 +1,33 @@
-// 小程序端字典占位：本轮不接入云端，返回默认字典。
-// 后续如需云端同步，在此扩展云函数读写，页面与弹窗逻辑保持不变。
-import { defaultMeta } from '@/shared/config.js'
+// 小程序端字典 API：读写云端 users.meta，失败时回落默认字典
+import { request } from '@/mp/api/client.mp.js'
+import { defaultMeta, META_GROUPS } from '@/shared/config.js'
 
 export const metaApi = {
-  getMeta() {
-    return Promise.resolve(defaultMeta())
+  async getMeta() {
+    try {
+      const r = await request('/api/meta')
+      const m = r.meta || {}
+      const base = defaultMeta()
+      const merged = {}
+      META_GROUPS.forEach(({ key }) => {
+        merged[key] = Array.isArray(m[key]) && m[key].length ? m[key] : base[key]
+      })
+      return { ...base, ...merged }
+    } catch (e) {
+      return defaultMeta()
+    }
   },
-  saveMeta(/* meta */) {
-    return Promise.resolve()
+  async saveMeta(meta) {
+    const base = defaultMeta()
+    const out = {}
+    for (const { key } of META_GROUPS) {
+      const r = await request(`/api/meta/${key}`, { list: (meta && meta[key]) || base[key] }, 'POST')
+      if (r.meta) out.meta = r.meta
+    }
+    return out.meta || meta || base
   },
-  saveGroup(/* key, list */) {
-    return Promise.resolve(defaultMeta())
+  async saveGroup(key, list) {
+    const r = await request(`/api/meta/${key}`, { list }, 'POST')
+    return r.meta || defaultMeta()
   }
 }

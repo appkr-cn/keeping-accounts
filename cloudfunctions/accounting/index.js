@@ -4,11 +4,22 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV })
 const db = cloud.database()
 const _ = db.command
 
-const SEED = require('./seed-data')
+const { buildSampleData, SAMPLE_VERSION } = require('./sample-data')
+const { META_GROUPS, defaultMeta } = require('./meta-defaults')
 const DOUBAO = require('./doubao-data')
 
 const COLLECTIONS = ['expenses', 'incomes', 'balances', 'credit_payments', 'wishes', 'users']
-const ACCOUNT_KEYS = ['wechat', 'bank_card', 'bocom_credit', 'cgb_credit']
+const DATA_COLLECTIONS = ['expenses', 'incomes', 'balances', 'credit_payments', 'wishes']
+const ACCOUNT_KEYS = [
+  'bank_card', 'cmb', 'ccb', 'icbc',
+  'wechat', 'alipay', 'unionpay', 'ecny',
+  'bocom_credit', 'cgb_credit', 'cmb_credit', 'citic_credit', 'pingan_credit'
+]
+const SAMPLE_INITIAL = {
+  bank_card: 12000, cmb: 8500, ccb: 3000, icbc: 1500,
+  wechat: 800, alipay: 1200, unionpay: 300, ecny: 200,
+  bocom_credit: 0, cgb_credit: 0, cmb_credit: 0, citic_credit: 0, pingan_credit: 0
+}
 
 const num = (v) => Number(v || 0)
 const money = (v) => num(v).toFixed(2)
@@ -114,38 +125,175 @@ async function recognizeByDoubao(buffer) {
   })
 }
 
-/* ---------------- 种子 ---------------- */
-async function ensureSeeded(openid) {
-  for (const c of ['expenses', 'incomes', 'balances']) {
-    const r = await db.collection(c).where({ _openid: openid }).count()
-    if (r.total > 0) return false
+/* ---------------- 种子 / 示例 ---------------- */
+function stripId(row) {
+  const { _id, _openid, ...rest } = row || {}
+  return rest
+}
+
+async function getUserRecord(openid) {
+  try {
+    const r = await db.collection('users').where({ _openid: openid }).get()
+    return r.data[0] || null
+  } catch (e) {
+    return null
   }
-  await importSeed(openid)
-  return true
 }
-async function importSeed(openid) {
-  const openidScope = { _openid: openid }
-  for (const e of SEED.expenses) await db.collection('expenses').add({ data: { ...e, ...openidScope } })
-  for (const i of SEED.incomes) await db.collection('incomes').add({ data: { ...i, ...openidScope } })
-  for (const b of SEED.balances) await db.collection('balances').add({ data: { ...b, ...openidScope } })
+
+async function upsertUserFields(openid, fields) {
+  try {
+    const exist = await db.collection('users').where({ _openid: openid }).get()
+    if (exist.data.length) {
+      await db.collection('users').doc(exist.data[0]._id).update({ data: fields })
+    } else {
+      await db.collection('users').add({ data: { _openid: openid, ...fields } })
+    }
+  } catch (e) {}
 }
-async function resetSeed(openid) {
-  for (const c of ['expenses', 'incomes', 'balances', 'credit_payments', 'wishes']) {
+
+async function isSeedCleared(openid) {
+  const user = await getUserRecord(openid)
+  return !!(user && user.seedCleared)
+}
+
+async function markSeedCleared(openid, cleared = true) {
+  try {
+    const exist = await db.collection('users').where({ _openid: openid }).get()
+    if (exist.data.length) {
+      await db.collection('users').doc(exist.data[0]._id).update({ data: { seedCleared: !!cleared } })
+    } else if (cleared) {
+      await db.collection('users').add({ data: { _openid: openid, seedCleared: true, seedClearedAt: new Date() } })
+    }
+  } catch (e) {}
+}
+
+async function markSampleVersion(openid, version) {
+  await upsertUserFields(openid, { sampleVersion: version })
+}
+
+/* ---------------- 字典（与 H5 /api/meta 对齐） ---------------- */
+function mergeMeta(saved) {
+  const base = defaultMeta()
+  const out = {}
+  META_GROUPS.forEach((key) => {
+    const list = saved && Array.isArray(saved[key]) ? saved[key].filter((x) => x && x.key && x.name) : []
+    out[key] = list.length ? list : base[key]
+  })
+  return out
+}
+
+async function getUserMeta(openid) {
+  const u = await getUserRecord(openid)
+  return mergeMeta(u && u.meta)
+}
+
+async function saveUserMetaGroup(openid, group, list) {
+  if (!META_GROUPS.includes(group)) throw new Error('字典分组不存在')
+  const current = await getUserMeta(openid)
+  const cleaned = (Array.isArray(list) ? list : [])
+    .filter((x) => x && x.key && x.name)
+    .map((x) => {
+      const row = { key: String(x.key), name: String(x.name) }
+      if (x.color) row.color = String(x.color)
+      return row
+    })
+  const meta = { ...current, [group]: cleaned }
+  await upsertUserFields(openid, { meta })
+  return meta
+}
+
+async function insertSampleForUser(openid) {
+  const d = buildSampleData()
+  for (const e of d.expenses) await db.collection('expenses').add({ data: { ...stripId(e), _openid: openid } })
+  for (const i of d.incomes) await db.collection('incomes').add({ data: { ...stripId(i), _openid: openid } })
+  for (const p of d.creditPayments) await db.collection('credit_payments').add({ data: { ...stripId(p), _openid: openid } })
+  for (const w of d.wishes) await db.collection('wishes').add({ data: { ...stripId(w), _openid: openid } })
+  for (const k of Object.keys(SAMPLE_INITIAL)) {
+    await db.collection('balances').add({ data: { accountType: k, currentBalance: SAMPLE_INITIAL[k], isSample: true, _openid: openid } })
+  }
+  await markSampleVersion(openid, SAMPLE_VERSION)
+  return {
+    expenses: d.expenses.length,
+    incomes: d.incomes.length,
+    creditPayments: d.creditPayments.length,
+    wishes: d.wishes.length
+  }
+}
+
+async function removeUserDocs(openid, names) {
+  let removed = 0
+  for (const c of names) {
     const r = await db.collection(c).where({ _openid: openid }).get()
-    for (const row of r.data) await db.collection(c).doc(row._id).remove()
+    for (const row of r.data) {
+      await db.collection(c).doc(row._id).remove()
+      removed++
+    }
   }
-  await importSeed(openid)
-  return SEED.expenses.length
+  return removed
+}
+
+// 判断一条记录是否属于示例/旧测试播种数据（不会把用户手工数据当成示例）
+function isSampleLikeRow(row, coll) {
+  if (!row) return true
+  if (row.isSample) return true
+  const note = String(row.note || '')
+  if (note.indexOf('示例-') === 0 || note.indexOf('测试-') === 0 || note.indexOf('测试') === 0) return true
+  // 旧版自动播种的余额行只有 accountType，没有 currentBalance
+  if (coll === 'balances' && row.currentBalance === undefined) return true
+  return false
+}
+
+async function inspectUserData(openid) {
+  let total = 0
+  let allSample = true
+  for (const c of DATA_COLLECTIONS) {
+    const r = await db.collection(c).where({ _openid: openid }).limit(1000).get()
+    for (const row of r.data) {
+      total++
+      if (!isSampleLikeRow(row, c)) allSample = false
+    }
+  }
+  return { total, allSample }
+}
+
+async function ensureSeeded(openid) {
+  const user = await getUserRecord(openid)
+  if (user && Number(user.sampleVersion || 0) === SAMPLE_VERSION) return false
+  const { total, allSample } = await inspectUserData(openid)
+  if (total === 0) {
+    if (user && user.seedCleared) return false
+    await importSeed(openid)
+    return true
+  }
+  // 旧版示例/测试数据（且没有用户真实数据）自动升级为当前 H5 同步示例
+  const version = Number((user && user.sampleVersion) || 0)
+  if (version !== SAMPLE_VERSION && allSample) {
+    await removeUserDocs(openid, DATA_COLLECTIONS)
+    await importSeed(openid)
+    return true
+  }
+  return false
+}
+
+async function importSeed(openid) {
+  return insertSampleForUser(openid)
+}
+
+async function resetSeed(openid) {
+  await removeUserDocs(openid, DATA_COLLECTIONS)
+  const counts = await importSeed(openid)
+  await markSeedCleared(openid, false)
+  return counts.expenses
 }
 
 /* ---------------- 余额计算 ---------------- */
-async function computeBalances(openid) {
+async function computeBalances(openid, opts = {}) {
   const balRes = await db.collection('balances').where({ _openid: openid }).get()
   const balMap = {}
   balRes.data.forEach((b) => (balMap[b.accountType] = b))
 
   const agg = {}
-  ACCOUNT_KEYS.forEach((k) => (agg[k] = { expense: 0, income: 0, payOut: 0, payIn: 0 }))
+  ACCOUNT_KEYS.forEach((k) => (agg[k] = { base: opts.flowOnly ? 0 : num(balMap[k] && balMap[k].currentBalance), expense: 0, income: 0, payOut: 0, payIn: 0, wishOut: 0 }))
 
   const expRes = await db.collection('expenses').where({ _openid: openid }).field({ accountType: true, amount: true }).get()
   expRes.data.forEach((e) => { if (agg[e.accountType]) agg[e.accountType].expense += num(e.amount) })
@@ -159,14 +307,97 @@ async function computeBalances(openid) {
     if (agg[p.cardType]) agg[p.cardType].payIn += num(p.amount)
   })
 
+  const wishRes = await db.collection('wishes').where({ _openid: openid }).field({ sourceAccount: true, savedAmount: true }).get()
+  wishRes.data.forEach((w) => { if (agg[w.sourceAccount]) agg[w.sourceAccount].wishOut += num(w.savedAmount) })
+
   return ACCOUNT_KEYS.map((k) => {
     const a = agg[k]
     return {
       id: balMap[k] ? balMap[k]._id : k,
       accountType: k,
-      currentBalance: money(a.income - a.expense - a.payOut + a.payIn),
+      currentBalance: money(a.base + a.income - a.expense - a.payOut + a.payIn - a.wishOut)
     }
   })
+}
+
+async function computeStats(openid, meta) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date()
+  const ym = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
+  const [exp, inc] = await Promise.all([
+    db.collection('expenses').where({ _openid: openid }).get(),
+    db.collection('incomes').where({ _openid: openid }).get()
+  ])
+  let monthExpense = 0
+  let monthIncome = 0
+  const catAgg = {}
+  exp.data.forEach((e) => {
+    if (String(e.expenseDate || '').startsWith(ym)) {
+      monthExpense += num(e.amount)
+      const k = e.category || 'other'
+      catAgg[k] = (catAgg[k] || 0) + num(e.amount)
+    }
+  })
+  inc.data.forEach((i) => {
+    if (String(i.incomeDate || '').startsWith(ym)) monthIncome += num(i.amount)
+  })
+  const cats = (meta && meta.expenseCategories) || []
+  const validKeys = new Set(cats.map((c) => c.key))
+  const other = cats.find((c) => c.key === 'other')
+  Object.keys(catAgg).forEach((k) => {
+    if (!validKeys.has(k) && other) {
+      catAgg.other = (catAgg.other || 0) + catAgg[k]
+      delete catAgg[k]
+    }
+  })
+  const categoryBreakdown = cats.filter((c) => catAgg[c.key]).map((c) => ({
+    key: c.key, name: c.name, color: c.color, amount: Number(catAgg[c.key].toFixed(2))
+  }))
+  const sevenDays = []
+  for (let i = 6; i >= 0; i -= 1) {
+    const dt = new Date(now)
+    dt.setDate(now.getDate() - i)
+    const ds = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`
+    let expense = 0
+    exp.data.forEach((e) => { if (e.expenseDate === ds) expense += num(e.amount) })
+    sevenDays.push({ date: ds.slice(5), expense: expense.toFixed(2) })
+  }
+  return {
+    monthExpense: money(monthExpense),
+    monthIncome: money(monthIncome),
+    categoryBreakdown,
+    sevenDays
+  }
+}
+
+async function loadAllData(openid) {
+  const meta = await getUserMeta(openid)
+  const [exp, inc, pays, wishes, balances, stats] = await Promise.all([
+    db.collection('expenses').where({ _openid: openid }).get(),
+    db.collection('incomes').where({ _openid: openid }).get(),
+    db.collection('credit_payments').where({ _openid: openid }).get(),
+    db.collection('wishes').where({ _openid: openid }).get(),
+    computeBalances(openid),
+    computeStats(openid, meta)
+  ])
+  const balRows = await db.collection('balances').where({ _openid: openid }).get()
+  const initialBalances = balRows.data.map((b) => ({
+    accountType: b.accountType,
+    amount: num(b.currentBalance),
+    balanceDate: b.balanceDate || '',
+    isSample: !!b.isSample
+  }))
+  return {
+    expenses: exp.data.map(stripId),
+    incomes: inc.data.map(stripId),
+    creditPayments: pays.data.map(stripId),
+    wishes: wishes.data.map(stripId),
+    balances,
+    initialBalances,
+    balanceHistory: [],
+    stats,
+    meta
+  }
 }
 
 /* ---------------- 主入口 ---------------- */
@@ -177,15 +408,66 @@ exports.main = async (event) => {
   const body = event.body || {}
   const method = body._method || (event.method ? String(event.method).toUpperCase() : 'GET')
 
-  try {
-    await ensureSeeded(openid)
-  } catch (e) {
-    // 种子失败不阻断，继续走只读接口
-  }
-
   const seg = path.replace(/^\//, '').split('/')
   // seg: [api, resource, ...rest]
   if (seg[0] !== 'api') return fail('bad path')
+
+  // 公共示例数据不触发当前用户自动播种
+  if (seg[1] !== 'public-mock') {
+    try {
+      await ensureSeeded(openid)
+    } catch (e) {
+      // 种子失败不阻断，继续走只读接口
+    }
+  }
+
+  /* ---- 聚合全量（与 H5 /api/all 同结构） ---- */
+  if (seg[1] === 'all' && method === 'GET') {
+    return ok(await loadAllData(openid))
+  }
+
+  /* ---- 字典 ---- */
+  if (seg[1] === 'meta') {
+    if (method === 'GET' || !seg[2]) return ok({ meta: await getUserMeta(openid) })
+    if (method === 'POST' && seg[2]) {
+      try {
+        const meta = await saveUserMetaGroup(openid, seg[2], body.list)
+        return ok({ meta })
+      } catch (e) {
+        return fail(e.message || '保存字典失败')
+      }
+    }
+    return ok({ meta: await getUserMeta(openid) })
+  }
+
+  /* ---- 手动校准余额（仅银行账户 / 电子钱包，反推初始金额） ---- */
+  if (seg[1] === 'balances' && seg[2] && method === 'PUT') {
+    const accountType = seg[2]
+    const meta = await getUserMeta(openid)
+    const editable = [...(meta.accounts || []), ...(meta.eWallets || [])].some((a) => a.key === accountType)
+    if (!editable) {
+      const isCredit = (meta.creditCards || []).some((c) => c.key === accountType)
+      return fail(isCredit ? '信用卡余额只通过支出和还款联动' : '账户不存在')
+    }
+    const target = Number(body.balance)
+    if (!Number.isFinite(target)) return fail('请输入有效金额')
+    const flowList = await computeBalances(openid, { flowOnly: true })
+    const flow = num((flowList.find((b) => b.accountType === accountType) || {}).currentBalance)
+    const initial = Math.round((target - flow) * 100) / 100
+    const exist = await db.collection('balances').where({ _openid: openid, accountType }).get()
+    const d = new Date()
+    const p = (n) => String(n).padStart(2, '0')
+    const balanceDate = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+    const payload = { accountType, currentBalance: initial, balanceDate, isSample: false }
+    if (exist.data.length) await db.collection('balances').doc(exist.data[0]._id).update({ data: payload })
+    else await db.collection('balances').add({ data: { ...payload, _openid: openid } })
+    return ok({ accountType, balance: money(target), initialBalance: initial, balanceDate })
+  }
+
+  /* ---- 公共示例数据（未登录用户看） ---- */
+  if (seg[1] === 'public-mock') {
+    return ok(buildSampleData())
+  }
 
   /* ---- 支出 ---- */
   if (seg[1] === 'expenses') {
@@ -275,10 +557,82 @@ exports.main = async (event) => {
     return ok({ items: r.data })
   }
 
+/* ---- 备份导出（与 H5 备份格式互通） ---- */
+  if (seg[1] === 'backup' && method === 'GET') {
+    const all = await loadAllData(openid)
+    return ok({
+      app: 'keeping-accounts',
+      format: 1,
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        expenses: all.expenses,
+        incomes: all.incomes,
+        creditPayments: all.creditPayments,
+        wishes: all.wishes,
+        initialBalances: all.initialBalances,
+        balanceHistory: all.balanceHistory,
+        balances: all.balances,
+        meta: all.meta
+      }
+    })
+  }
+
+  /* ---- 示例数据管理 ---- */
+  if (seg[1] === 'sample') {
+    if (seg[2] === 'ensure' && method === 'POST') {
+      const loaded = await ensureSeeded(openid)
+      return ok({ loaded })
+    }
+    if (method === 'POST') {
+      let hasData = false
+      for (const c of ['expenses', 'incomes', 'credit_payments', 'wishes']) {
+        const r = await db.collection(c).where({ _openid: openid }).count()
+        if (r.total > 0) { hasData = true; break }
+      }
+      if (hasData) return fail('已有数据时不可载入示例')
+      const counts = await insertSampleForUser(openid)
+      await markSeedCleared(openid, true)
+      return ok({ loaded: true, counts })
+    }
+    if (method === 'DELETE') {
+      let removed = 0
+      for (const c of DATA_COLLECTIONS) {
+        const r = await db.collection(c).where({ _openid: openid }).get()
+        for (const row of r.data) {
+          const note = String(row.note || '')
+          const isSample = !!row.isSample || note.indexOf('示例-') === 0 || note.indexOf('测试-') === 0 || note.indexOf('测试') === 0
+          if (!isSample) continue
+          await db.collection(c).doc(row._id).remove()
+          removed++
+        }
+      }
+      await markSeedCleared(openid, true)
+      return ok({ removed })
+    }
+  }
+
+  /* ---- 清空全部 ---- */
+  if (seg[1] === 'all' && method === 'DELETE') {
+    const removed = await removeUserDocs(openid, DATA_COLLECTIONS)
+    await markSeedCleared(openid, true)
+    await upsertUserFields(openid, { meta: defaultMeta() })
+    return ok({ removed })
+  }
+
 /* ---- 数据导入（豆包版迁移 / 备份恢复），按 sourceId 去重合并 ---- */
   if (seg[1] === 'import') {
     const d = body.data || body
     const stats = { expenses: { add: 0, skip: 0 }, incomes: { add: 0, skip: 0 }, balances: { upsert: 0 }, creditPayments: { add: 0, skip: 0 }, wishes: { add: 0, skip: 0 }, seedRemoved: 0 }
+
+    // 备份恢复：覆盖当前用户全部账单
+    if (body.replace) {
+      await removeUserDocs(openid, DATA_COLLECTIONS)
+      await markSeedCleared(openid, true)
+    }
+    if (d.meta) {
+      try { await upsertUserFields(openid, { meta: mergeMeta(d.meta) }) } catch (e) {}
+    }
 
     // 首次导入：清除自动播种的测试数据（note 以"测试-"开头）
     const cleanSeed = async (coll) => {
@@ -299,7 +653,7 @@ exports.main = async (event) => {
       for (const row of rows || []) {
         const fp = `${row[dateField]}|${row.amount}|${row.note || ''}`
         if ((row.sourceId && haveIds.has(row.sourceId)) || haveFp.has(fp)) { stats[statKey].skip++; continue }
-        await db.collection(coll).add({ data: { ...row, _openid: openid } })
+        await db.collection(coll).add({ data: { ...stripId(row), _openid: openid } })
         if (row.sourceId) haveIds.add(row.sourceId)
         haveFp.add(fp)
         stats[statKey].add++
@@ -317,80 +671,43 @@ exports.main = async (event) => {
       for (const row of rows || []) {
         if (!row.name) continue
         if (have.has(row.name)) { stats[statKey].skip++; continue }
-        await db.collection(coll).add({ data: { ...row, _openid: openid } })
+        await db.collection(coll).add({ data: { ...stripId(row), _openid: openid } })
         have.add(row.name)
         stats[statKey].add++
       }
     }
     await upsertNamed('wishes', d.wishes, 'wishes')
 
-    // 余额：按 accountType upsert（导入的是最新快照，直接覆盖）
-    for (const b of d.balances || []) {
+    // 余额：优先使用 H5 备份的 initialBalances（初始基准）；旧格式 balances 快照也兼容
+    const initRows = Array.isArray(d.initialBalances) && d.initialBalances.length
+      ? d.initialBalances
+      : (Array.isArray(d.balances) ? d.balances : []).map((b) => ({
+          accountType: b.accountType,
+          amount: b.currentBalance !== undefined ? b.currentBalance : b.amount,
+          balanceDate: b.balanceDate || '',
+          isSample: !!b.isSample
+        }))
+    for (const b of initRows) {
       if (!b.accountType) continue
       const exist = await db.collection('balances').where({ _openid: openid, accountType: b.accountType }).get()
-      const payload = { accountType: b.accountType }
+      const payload = {
+        accountType: b.accountType,
+        currentBalance: num(b.amount),
+        balanceDate: b.balanceDate || '',
+        isSample: !!b.isSample
+      }
       if (exist.data.length) await db.collection('balances').doc(exist.data[0]._id).update({ data: payload })
       else await db.collection('balances').add({ data: { ...payload, _openid: openid } })
       stats.balances.upsert++
     }
 
+    await markSeedCleared(openid, true)
     return ok({ imported: true, stats })
   }
 
-  /* ---- 公共测试 mock（未登录用户看） ---- */
+  /* ---- 公共示例数据（未登录用户看） ---- */
   if (seg[1] === 'public-mock') {
-    const expenses = [
-      { amount: 1, category: 'transport', note: '测试-公交刷卡', expenseDate: '2026-09-19', accountType: 'cgb_credit', createdAt: '2026-09-19T08:45:04+08:00' },
-      { amount: 4.5, category: 'transport', note: '测试-共享单车', expenseDate: '2026-09-19', accountType: 'cgb_credit', createdAt: '2026-09-19T08:45:02+08:00' },
-      { amount: 8, category: 'transport', note: '测试-公交乘车', expenseDate: '2026-09-19', accountType: 'wechat', createdAt: '2026-09-19T08:45:00+08:00' },
-      { amount: 22.71, category: 'snack', note: '测试-卤味零食', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T18:24:26+08:00' },
-      { amount: 19.9, category: 'entertainment', note: '测试-网咖上网', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T15:20:22+08:00' },
-      { amount: 25.8, category: 'daily', note: '测试-日用品采购', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T10:46:49+08:00' },
-      { amount: 9.5, category: 'snack', note: '测试-泡面加餐', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T08:22:04+08:00' },
-      { amount: 26, category: 'daily', note: '测试-桶装水', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T08:22:02+08:00' },
-      { amount: 10, category: 'food', note: '测试-早餐', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T08:22:00+08:00' },
-      { amount: 1, category: 'transport', note: '测试-公交刷卡(次日)', expenseDate: '2026-09-18', accountType: 'cgb_credit', createdAt: '2026-09-18T08:21:50+08:00' },
-      { amount: 8, category: 'transport', note: '测试-城际班车', expenseDate: '2026-09-18', accountType: 'wechat', createdAt: '2026-09-18T06:57:04+08:00' },
-      { amount: 2.5, category: 'transport', note: '测试-共享单车(夜)', expenseDate: '2026-09-18', accountType: 'cgb_credit', createdAt: '2026-09-18T06:56:29+08:00' },
-      { amount: 8, category: 'snack', note: '测试-板面加卤', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T23:06:01+08:00' },
-      { amount: 15, category: 'snack', note: '测试-小酒饮品', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T23:05:26+08:00' },
-      { amount: 29.9, category: 'daily', note: '测试-沐浴露囤货', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T16:24:06+08:00' },
-      { amount: 29.9, category: 'daily', note: '测试-香皂', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T16:23:40+08:00' },
-      { amount: 25.9, category: 'electronics', note: '测试-充电器', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T15:19:30+08:00' },
-      { amount: 10, category: 'snack', note: '测试-果汁饮料', expenseDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T15:18:27+08:00' },
-      { amount: 6, category: 'snack', note: '测试-可乐', expenseDate: '2026-09-16', accountType: 'wechat', createdAt: '2026-09-17T15:20:42+08:00' },
-      { amount: 16, category: 'snack', note: '测试-小酒饮品', expenseDate: '2026-09-16', accountType: 'wechat', createdAt: '2026-09-17T15:20:00+08:00' },
-    ].map((e, i) => ({ ...e, _id: 'pub_exp_' + i }))
-    const incomes = [
-      { amount: 44, source: 'refund', note: '测试-充电器退款', incomeDate: '2026-09-17', accountType: 'wechat', createdAt: '2026-09-17T23:14:13+08:00', _id: 'pub_inc_1' },
-    ]
-    const balances = [
-      { accountType: 'wechat', currentBalance: 1378.29 },
-      { accountType: 'bank_card', currentBalance: 0 },
-      { accountType: 'bocom_credit', currentBalance: 0 },
-      { accountType: 'cgb_credit', currentBalance: 9 },
-    ]
-    // 简单 stats
-    const monthTotal = expenses.reduce((s, e) => s + Number(e.amount), 0)
-    const catMap = {}
-    expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + Number(e.amount) })
-    const catList = Object.keys(catMap).map(k => ({ key: k, amount: catMap[k] }))
-    const sevenDays = ['09-13','09-14','09-15','09-16','09-17','09-18','09-19'].map(d => ({ date: d, expense: '0.00' }))
-    expenses.forEach(e => {
-      const d = e.expenseDate.slice(5)
-      const row = sevenDays.find(s => s.date === d)
-      if (row) row.expense = (Number(row.expense) + Number(e.amount)).toFixed(2)
-    })
-    return ok({
-      expenses, incomes, balances,
-      wishes: [], creditPayments: [],
-      stats: {
-        monthExpense: monthTotal.toFixed(2),
-        monthIncome: '44.00',
-        categoryBreakdown: catList,
-        sevenDays,
-      },
-    })
+    return ok(buildSampleData())
   }
   /* ---- OCR 截图识别 ---- */
   if (seg[1] === 'ocr') {
@@ -525,7 +842,15 @@ exports.main = async (event) => {
       if (seg[3] === 'delete') { await db.collection('wishes').where({ _openid: openid, _id: id }).remove(); return ok({ ok: true }) }
     }
     if (method === 'POST') {
-      const row = { name: body.name, targetAmount: num(body.targetAmount), savedAmount: num(body.savedAmount || 0), createdAt: new Date() }
+      const row = {
+        name: body.name,
+        targetAmount: num(body.targetAmount),
+        savedAmount: num(body.savedAmount || 0),
+        savedCount: num(body.savedCount || 0),
+        sourceAccount: body.sourceAccount || '',
+        isSample: !!body.isSample,
+        createdAt: new Date()
+      }
       await db.collection('wishes').add({ data: { ...row, _openid: openid } })
       return ok(row)
     }
@@ -705,7 +1030,7 @@ async function importDataset(openid, d) {
   for (const b of d.balances || []) {
     if (!b.accountType) continue
     const exist = await db.collection('balances').where({ _openid: openid, accountType: b.accountType }).get()
-    const payload = { accountType: b.accountType }
+    const payload = { accountType: b.accountType, currentBalance: 0 }
     if (exist.data.length) await db.collection('balances').doc(exist.data[0]._id).update({ data: payload })
     else await db.collection('balances').add({ data: { ...payload, _openid: openid } })
     stats.balances.upsert++
