@@ -180,11 +180,8 @@
           </view>
         </view>
         <view v-if="statsLegend.length" class="donut-wrap">
-          <view class="donut" :style="{ background: donutBg }">
-            <view class="donut-center">
-              <view class="donut-amt">¥{{ fmtMoney(monthExpenseTotal) }}</view>
-              <view class="donut-cap">本月支出</view>
-            </view>
+          <view class="donut">
+            <canvas canvas-id="statsDonut" id="statsDonut" class="donut-canvas"></canvas>
           </view>
           <view class="legend">
             <view v-for="it in statsLegend" :key="it.key" class="legend-row">
@@ -365,17 +362,6 @@ export default {
         color: '#ff9f7a'
       }])
     },
-    donutBg() {
-      const list = this.statsLegend
-      if (!list.length) return 'conic-gradient(#eaf2ff 0% 100%)'
-      let acc = 0
-      const stops = list.map((it, idx) => {
-        const start = acc
-        acc = idx === list.length - 1 ? 100 : acc + it.percent
-        return `${it.color} ${start.toFixed(2)}% ${acc.toFixed(2)}%`
-      })
-      return `conic-gradient(${stops.join(', ')})`
-    },
     expenseGroups() {
       return this.groupBy(this.monthExpenses, 'expenseDate', 'createdAt', 'expense')
     },
@@ -402,7 +388,16 @@ export default {
       if (total <= 0) return 0
       return Math.min(100, Math.round((this.wishSavedTotal / total) * 100))
     }
-  },  onLoad() {
+  },
+  watch: {
+    viewMode(v) {
+      if (v === 'stats') this.$nextTick(() => setTimeout(() => this.drawDonut(), 60))
+    },
+    statsLegend() {
+      if (this.viewMode === 'stats') this.$nextTick(() => setTimeout(() => this.drawDonut(), 30))
+    }
+  },
+  onLoad() {
     const nav = getNav()
     this.statusBarStyle = 'height:' + nav.statusBar + 'px'
     this.navTitleStyle = 'height:' + nav.navBar + 'px'
@@ -414,11 +409,49 @@ export default {
     // #endif
     if (this.store.recordsYm && this.store.recordsYm <= this.ym) this.selectedYm = this.store.recordsYm
     if (this.store.ready) loadAll()
+    if (this.viewMode === 'stats') this.$nextTick(() => setTimeout(() => this.drawDonut(), 80))
   },
   onPullDownRefresh() {
     loadAll(true).then(() => uni.stopPullDownRefresh())
   },
   methods: {
+    drawDonut() {
+      const list = this.statsLegend || []
+      if (!list.length) return
+      const size = uni.upx2px(260)
+      const lw = uni.upx2px(34)
+      const r = (size - lw) / 2
+      const cx = size / 2
+      const cy = size / 2
+      const total = list.reduce((n, it) => n + Number(it.amount || 0), 0)
+      if (total <= 0) return
+      const TAU = Math.PI * 2
+      const cap = Math.asin(Math.min(1, (lw / 2) / r))
+      const gap = TAU * 0.012
+      const ctx = uni.createCanvasContext('statsDonut', this)
+      ctx.clearRect(0, 0, size, size)
+      ctx.setLineWidth(lw)
+      ctx.setLineCap('round')
+      let acc = -Math.PI / 2
+      list.forEach((it) => {
+        const share = Number(it.amount || 0) / total
+        const start = acc
+        const end = start + share * TAU
+        acc = end
+        const s = start + cap + gap / 2
+        const e = end - cap - gap / 2
+        ctx.beginPath()
+        ctx.setStrokeStyle(it.color)
+        if (e > s) {
+          ctx.arc(cx, cy, r, s, e, false)
+        } else {
+          const mid = (start + end) / 2
+          ctx.arc(cx, cy, r, mid - 0.01, mid + 0.01, false)
+        }
+        ctx.stroke()
+      })
+      ctx.draw()
+    },
     fmt: (v) => Number(v || 0).toFixed(2),
     fmtMoney,
     openCategory(it) {
@@ -800,37 +833,13 @@ export default {
 .donut {
   width: 260rpx;
   height: 260rpx;
-  border-radius: 50%;
   position: relative;
   flex-shrink: 0;
 }
-.donut::after {
-  content: "";
-  position: absolute;
-  inset: 52rpx;
-  border-radius: 50%;
-  background: var(--card, #fff);
-}
-.donut-center {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.donut-amt {
-  font-size: 28rpx;
-  font-weight: 900;
-  color: var(--text-main, $text-main);
-  white-space: nowrap;
-  letter-spacing: -0.5rpx;
-}
-.donut-cap {
-  margin-top: 4rpx;
-  font-size: 20rpx;
-  color: var(--text-muted, $text-muted);
+.donut-canvas {
+  width: 260rpx;
+  height: 260rpx;
+  display: block;
 }
 .legend {
   flex: 1;
