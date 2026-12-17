@@ -8,10 +8,6 @@
           <view class="brand-name">来上亿笔</view>
         </view>
         <view class="nav-action">
-          <view class="style-pill" @tap="onToggleTheme">
-            <text class="style-emoji">{{ isB ? '🎨' : '☁️' }}</text>
-            <text class="style-name">{{ themeLabel }}</text>
-          </view>
           <view class="add-btn" @tap="openRecord">＋ 记一笔</view>
         </view>
       </view>
@@ -159,13 +155,14 @@
 // #ifdef H5
 import { store, loadAll, requireLogin } from '@/h5/store.h5.js'
 // #endif
+// #ifdef MP
+import { store, loadAll, requireLogin } from '@/mp/store.mp.js'
+// #endif
 import { metaMaps } from '@/shared/config.js'
 import { ledgerHasSampleData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'
 import {
   themeState,
-  setTheme,
-  themeName,
   catIcon,
   catTone,
   fmtMoney
@@ -213,7 +210,6 @@ export default {
     theme() { return themeState.current },
     isB() { return this.theme === 'b' },
     hasSample() { return ledgerHasSampleData() },
-    themeLabel() { return themeName(this.theme) },
     selectedExpenses() {
       const ym = this.activeYm
       return (this.store.expenses || []).filter((e) => String(e.expenseDate || '').slice(0, 7) === ym)
@@ -429,9 +425,6 @@ export default {
       if (!this.canNextMonth) return
       this.shiftMonth(1)
     },
-    onToggleTheme() {
-      setTheme(this.theme === 'a' ? 'b' : 'a')
-    },
     goRecords() {
       uni.switchTab({ url: '/pages/records/index' })
     },
@@ -502,25 +495,6 @@ export default {
   justify-content: flex-end;
   gap: 12rpx;
   flex-shrink: 0;
-}
-.style-pill {
-  display: flex;
-  align-items: center;
-  gap: 6rpx;
-  height: 58rpx;
-  padding: 0 18rpx;
-  border-radius: 999rpx;
-  background: var(--card, $card);
-  color: var(--text-main, $text-main);
-  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
-  box-shadow: var(--shadow-soft, none);
-  font-size: 24rpx;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.style-emoji {
-  font-size: 24rpx;
-  line-height: 1;
 }
 .add-btn {
   display: flex;

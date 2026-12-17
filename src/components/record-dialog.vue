@@ -170,6 +170,11 @@ import { store } from '@/h5/store.h5.js'
 import { expenseApi, incomeApi, creditApi, wishApi } from '@/h5/api/index.h5.js'
 import recognize from '@/h5/ocr/recognize.h5.js'
 // #endif
+// #ifdef MP
+import { store } from '@/mp/store.mp.js'
+import { expenseApi, incomeApi, creditApi, wishApi } from '@/mp/api/index.mp.js'
+import recognize from '@/mp/ocr/recognize.mp.js'
+// #endif
 
 function today() {
   const d = new Date()

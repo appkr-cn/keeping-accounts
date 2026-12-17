@@ -175,9 +175,17 @@
 // #ifdef H5
 import { store, loadAll } from '@/h5/store.h5.js'
 // #endif
+// #ifdef MP
+import { store, loadAll } from '@/mp/store.mp.js'
+// #endif
 import { metaMaps } from '@/shared/config.js'
 // #ifdef H5
 import { expenseApi, incomeApi, wishApi } from '@/h5/api/index.h5.js'
+// #endif
+// #ifdef MP
+import {
+  expenseApi, incomeApi, wishApi
+} from '@/mp/api/index.mp.js'
 // #endif
 import RecordDialog from '@/components/record-dialog.vue'
 import { getNav } from '@/shared/nav.js'

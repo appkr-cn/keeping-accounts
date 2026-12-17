@@ -146,6 +146,10 @@
 import { store, loadAll } from '@/h5/store.h5.js'
 import { creditApi, balanceApi } from '@/h5/api/index.h5.js'
 // #endif
+// #ifdef MP
+import { store, loadAll } from '@/mp/store.mp.js'
+import { creditApi, balanceApi } from '@/mp/api/index.mp.js'
+// #endif
 import { metaMaps } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
 import { themeState, fmtMoney, catTone } from '@/shared/theme.js'

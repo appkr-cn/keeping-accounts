@@ -1,0 +1,11 @@
+{
+  "name": "accounting",
+  "version": "0.0.0",
+  "description": "来上亿笔 记账云函数（统一路由 + 豆包视觉 OCR）",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3",
+    "sharp": "^0.32.6",
+    "tencentcloud-sdk-nodejs-ocr": "^4.0.0"
+  }
+}
