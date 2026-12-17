@@ -22,22 +22,20 @@
       </view>
     </view>
 
-    <!-- 当月汇总大卡：支出 / 收入两列 + 结余胶囊 + 小兔 -->
-    <view class="sum-hero">
+    <!-- 当月汇总大卡：按当前标签展示支出 / 收入 / 愿望数据 -->
+    <view class="sum-hero" :class="'is-' + active">
       <view class="sh-glow"></view>
-      <view class="sh-cols">
-        <view class="sh-col">
-          <view class="sc-label">本月支出</view>
-          <view class="sc-num amount">¥{{ fmtMoney(monthExpenseTotal) }}</view>
-        </view>
-        <view class="sh-col">
-          <view class="sc-label">本月收入</view>
-          <view class="sc-num amount">¥{{ fmtMoney(monthIncomeTotal) }}</view>
-        </view>
-      </view>
-      <view class="sh-balance">
-        <text class="sb-ico">▥</text>
-        <text>本月结余 {{ balanceText }}</text>
+      <view class="sh-main">
+        <template v-if="active === 'wish'">
+          <view class="sc-label">愿望已存</view>
+          <view class="sc-num amount">¥{{ fmtMoney(wishSavedTotal) }}</view>
+          <view class="sh-wish-meta">共 {{ wishCount }} 个 · 达成 {{ wishDoneCount }} 个 · 总进度 {{ wishProgress }}%</view>
+        </template>
+        <template v-else>
+          <view class="sc-label">{{ active === 'expense' ? '本月支出' : '本月收入' }}</view>
+          <view class="sc-num amount">¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : monthIncomeTotal) }}</view>
+          <view class="sh-balance-line">本月结余 {{ balanceText }}</view>
+        </template>
       </view>
       <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
     </view>
@@ -239,6 +237,10 @@ export default {
     monthIncomeTotal() {
       return this.monthIncomes.reduce((n, it) => n + Number(it.amount || 0), 0)
     },
+    balanceText() {
+      const diff = this.monthIncomeTotal - this.monthExpenseTotal
+      return diff < 0 ? '-¥' + fmtMoney(Math.abs(diff)) : '¥' + fmtMoney(diff)
+    },
     expenseGroups() {
       return this.groupBy(this.monthExpenses, 'expenseDate', 'createdAt', 'expense')
     },
@@ -248,9 +250,22 @@ export default {
     currentTargets() {
       return this.store.wishes
     },
-    balanceText() {
-      const diff = this.monthIncomeTotal - this.monthExpenseTotal
-      return diff < 0 ? '-¥' + fmtMoney(Math.abs(diff)) : '¥' + fmtMoney(diff)
+    wishCount() {
+      return this.currentTargets.length
+    },
+    wishSavedTotal() {
+      return this.currentTargets.reduce((n, w) => n + Number(w.savedAmount || 0), 0)
+    },
+    wishTargetTotal() {
+      return this.currentTargets.reduce((n, w) => n + Number(w.targetAmount || 0), 0)
+    },
+    wishDoneCount() {
+      return this.currentTargets.filter((w) => this.pct(w) >= 100).length
+    },
+    wishProgress() {
+      const total = this.wishTargetTotal
+      if (total <= 0) return 0
+      return Math.min(100, Math.round((this.wishSavedTotal / total) * 100))
     }
   },  onLoad() {
     const nav = getNav()
@@ -483,8 +498,9 @@ export default {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  min-height: 284rpx;
+  min-height: 248rpx;
   padding: 28rpx 32rpx 28rpx 40rpx;
   border-radius: var(--radius-card, $radius-card);
   background: var(--hero-bg, linear-gradient(135deg, #7dbeff 0%, #4f9cf9 55%, #3b82f6 100%));
@@ -502,18 +518,14 @@ export default {
   pointer-events: none;
 }
 .theme-b .sh-glow { background: rgba(255, 200, 61, 0.25); }
-.sh-cols {
+.sh-main {
   position: relative;
   z-index: 2;
   display: flex;
-  margin-top: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: calc(100% - 220rpx);
 }
-.sh-col { width: 272rpx; }
-.sh-col + .sh-col {
-  border-left: 2rpx solid rgba(255, 255, 255, 0.22);
-  padding-left: 28rpx;
-}
-.theme-b .sh-col + .sh-col { border-left-color: rgba(122, 108, 91, 0.18); }
 .sc-label {
   display: inline-flex;
   align-items: center;
@@ -528,14 +540,15 @@ export default {
   line-height: 1;
   color: var(--hero-sub, rgba(255, 255, 255, 0.86));
 }
-.sh-col:first-child .sc-label { color: #ef4444; }
-.sh-col:last-child .sc-label { color: #22c55e; }
-.theme-a .sh-col:first-child .sc-label,
-.theme-a .sh-col:last-child .sc-label { color: #ffffff; }
+.sum-hero.is-expense .sc-label { color: #ef4444; }
+.sum-hero.is-income .sc-label { color: #22c55e; }
+.sum-hero.is-wish .sc-label { color: #3b82f6; }
+.theme-a .sum-hero .sc-label { color: #ffffff; }
 .theme-b .sc-label { background: rgba(255, 244, 214, 0.85); }
+.theme-b .sum-hero.is-wish .sc-label { color: #2b2b2b; }
 .sc-num {
-  margin-top: 46rpx;
-  font-size: 50rpx;
+  margin-top: 24rpx;
+  font-size: 56rpx;
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: -1.5rpx;
@@ -543,37 +556,21 @@ export default {
   white-space: nowrap;
 }
 .theme-a .sc-num { color: #ffffff; }
-.sh-balance {
-  position: relative;
-  z-index: 2;
-  margin-top: auto;
-  margin-bottom: auto;
-  transform: translateY(8rpx);
-  display: inline-flex;
-  align-items: center;
-  gap: 12rpx;
-  height: 56rpx;
-  padding: 0 24rpx;
-  border-radius: 999rpx;
-  background: rgba(255, 255, 255, 0.28);
-  color: var(--hero-text, #fff);
-  font-size: 24rpx;
-  font-weight: 800;
+.sh-wish-meta,
+.sh-balance-line {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
   white-space: nowrap;
-}
-.sb-ico { font-size: 24rpx; opacity: 0.95; }
-.theme-b .sh-balance {
-  background: #fff4d6;
-  border: none;
-  color: #2b2b2b;
-  box-shadow: none;
 }
 .sh-mascot {
   position: absolute;
   right: 16rpx;
   bottom: 10rpx;
-  width: 236rpx;
-  height: 236rpx;
+  width: 216rpx;
+  height: 216rpx;
   z-index: 1;
   filter: drop-shadow(0 8rpx 12rpx rgba(0, 0, 0, 0.14));
 }

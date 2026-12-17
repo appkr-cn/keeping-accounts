@@ -1,5 +1,7 @@
 <template>
   <view class="tb-wrap">
+    <!-- 顶部弧线过渡：由主题决定白色 / 奶油色包边 -->
+    <image class="tb-arc" :src="arcSrc" mode="scaleToFill" />
     <view class="tb">
       <view
         v-for="t in leftTabs"
@@ -24,12 +26,8 @@
         <view class="tb-label">{{ t.name }}</view>
       </view>
 
-      <!-- 中间 ＋：绑定记一笔 -->
-      <view class="tb-plus-cell">
-        <view class="tb-plus" @tap.stop="openPlus">
-          <text class="tb-plus-ico">＋</text>
-        </view>
-      </view>
+      <!-- 中间 ＋ 占位，实际按钮绝对定位在弧线之上 -->
+      <view class="tb-plus-cell"></view>
 
       <view
         v-for="t in rightTabs"
@@ -55,6 +53,12 @@
       </view>
     </view>
 
+    <!-- 中间 ＋：绑定记一笔（压在弧线与导航栏之上） -->
+    <view class="tb-plus" @tap.stop="openPlus">
+      <view class="tb-plus-bar tb-plus-bar-h"></view>
+      <view class="tb-plus-bar tb-plus-bar-v"></view>
+    </view>
+
     <!-- 记一笔弹窗 -->
     <record-dialog
       :show="recordShow"
@@ -66,9 +70,10 @@
 </template>
 
 <script>
-// H5 自绘底部导航 + 中间＋记一笔（跟随双主题）。小程序端继续使用原生 tabBar，不引用本组件。
+// 双端自绘底部导航 + 中间＋记一笔（跟随双主题）
 import { store } from '@/shared/state.js'
 import { loadAll } from '@/h5/store.h5.js'
+import { themeState } from '@/shared/theme.js'
 import RecordDialog from '@/components/record-dialog.vue'
 
 const ROUTES = {
@@ -98,6 +103,12 @@ export default {
       ]
     }
   },
+  computed: {
+    theme() { return themeState.current },
+    arcSrc() {
+      return `/static/tab/nav-arc-${this.theme === 'b' ? 'b' : 'a'}.png`
+    }
+  },
   methods: {
     go(t) {
       if (t.key === this.active) return
@@ -121,6 +132,18 @@ export default {
   right: 0;
   bottom: 0;
   z-index: 900;
+  pointer-events: none;
+}
+/* 顶部弧线：与导航栏顶边齐平，高度 42rpx，底部 10rpx 压住直边线 */
+.tb-arc {
+  position: absolute;
+  left: 50%;
+  top: -46rpx;
+  transform: translateX(-50%);
+  width: 260rpx;
+  height: 56rpx;
+  display: block;
+  z-index: 2;
   pointer-events: none;
 }
 .tb {
@@ -164,20 +187,21 @@ export default {
   line-height: 1.2;
 }
 
-/* 中间 ＋ 按钮 */
+/* 中间 ＋ 按钮：固定在导航栏顶边下方 22rpx，距离弧线顶部留约 18rpx */
 .tb-plus-cell {
   flex: none;
   width: 108rpx;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  padding-bottom: 16rpx;
 }
 .tb-plus {
+  position: absolute;
+  left: 50%;
+  top: -24rpx;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: auto;
   width: 92rpx;
   height: 92rpx;
   border-radius: 50%;
-  margin-top: -44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -186,14 +210,25 @@ export default {
   box-shadow: 0 10rpx 22rpx rgba(59, 130, 246, 0.35);
   transition: transform 0.15s ease;
   &:active {
-    transform: scale(0.94);
+    transform: translateX(-50%) scale(0.94);
   }
 }
-.tb-plus-ico {
-  font-size: 54rpx;
-  font-weight: 700;
-  line-height: 1;
-  margin-top: -4rpx;
+.tb-plus-bar {
+  position: absolute;
+  background: currentColor;
+  border-radius: 999rpx;
+}
+.tb-plus-bar-h {
+  left: 26rpx;
+  top: 43rpx;
+  width: 40rpx;
+  height: 6rpx;
+}
+.tb-plus-bar-v {
+  left: 43rpx;
+  top: 26rpx;
+  width: 6rpx;
+  height: 40rpx;
 }
 
 /* A · 晴空蓝：选中项蓝色胶囊底 + 白图标 + 蓝字 */
@@ -213,8 +248,8 @@ export default {
 /* B · 奶油黄：奶白底 + 顶部黑描边 + 硬阴影；选中项黄色贴纸方块；＋ 黄色贴纸圆钮 */
 .theme-b .tb {
   background: #fffdf6;
-  border-top: none;
-  box-shadow: none;
+  border-top: 1rpx solid #d8b98d;
+  box-shadow: 0 -6rpx 16rpx rgba(190, 145, 70, 0.12);
 }
 .theme-b .tb-item {
   color: #a3937e;
@@ -241,6 +276,6 @@ export default {
   background: #ffc83d;
   color: #2b2b2b;
   border: none;
-  box-shadow: none;
+  box-shadow: 0 10rpx 22rpx rgba(245, 185, 40, 0.35);
 }
 </style>
