@@ -1,5 +1,5 @@
 <template>
-  <view class="tb-wrap">
+  <view class="tb-wrap" :class="'theme-' + theme">
     <view class="tb">
       <view
         v-for="t in leftTabs"
@@ -9,6 +9,7 @@
         @tap="go(t)"
       >
         <view class="tb-ico">
+          <!-- #ifdef H5 -->
           <!-- 首页 -->
           <svg v-if="t.key === 'home'" class="tb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 10.5 12 3l9 7.5" />
@@ -20,6 +21,10 @@
             <rect x="4.5" y="3" width="15" height="18" rx="3.5" />
             <path d="M8.5 8.2h7M8.5 12h7M8.5 15.8h4.4" />
           </svg>
+          <!-- #endif -->
+          <!-- #ifndef H5 -->
+          <image class="tb-img" :src="mpIcon(t)" mode="aspectFit" />
+          <!-- #endif -->
         </view>
         <view class="tb-label">{{ t.name }}</view>
       </view>
@@ -39,6 +44,7 @@
         @tap="go(t)"
       >
         <view class="tb-ico">
+          <!-- #ifdef H5 -->
           <!-- 账户 -->
           <svg v-if="t.key === 'accounts'" class="tb-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="6" width="18" height="13" rx="3" />
@@ -50,6 +56,10 @@
             <circle cx="12" cy="8" r="3.8" />
             <path d="M4.8 20c1.2-3.4 3.9-5.3 7.2-5.3s6 1.9 7.2 5.3" />
           </svg>
+          <!-- #endif -->
+          <!-- #ifndef H5 -->
+          <image class="tb-img" :src="mpIcon(t)" mode="aspectFit" />
+          <!-- #endif -->
         </view>
         <view class="tb-label">{{ t.name }}</view>
       </view>
@@ -66,9 +76,15 @@
 </template>
 
 <script>
-// H5 自绘底部导航 + 中间＋记一笔（跟随双主题）。小程序端继续使用原生 tabBar，不引用本组件。
+// 双端自绘底部导航 + 中间＋记一笔（跟随双主题）；H5 用内联 SVG，小程序用静态图标资源。
+// #ifdef H5
 import { store } from '@/shared/state.js'
 import { loadAll } from '@/h5/store.h5.js'
+// #endif
+// #ifdef MP
+import { store, loadAll, requireLogin } from '@/mp/store.mp.js'
+// #endif
+import { themeState } from '@/shared/theme.js'
 import RecordDialog from '@/components/record-dialog.vue'
 
 const ROUTES = {
@@ -76,6 +92,12 @@ const ROUTES = {
   records: '/pages/records/index',
   accounts: '/pages/accounts/index',
   mine: '/pages/mine/index'
+}
+const ICON_BASE = {
+  home: 'home',
+  records: 'record',
+  accounts: 'account',
+  mine: 'mine'
 }
 
 export default {
@@ -98,12 +120,24 @@ export default {
       ]
     }
   },
+  computed: {
+    theme() { return themeState.current }
+  },
   methods: {
+    mpIcon(t) {
+      const base = ICON_BASE[t.key] || 'home'
+      const on = this.active === t.key
+      if (this.theme === 'b') return `/static/tab/${base}${on ? '-dark' : '-brown'}.png`
+      return `/static/tab/${base}${on ? '-white' : ''}.png`
+    },
     go(t) {
       if (t.key === this.active) return
       uni.switchTab({ url: ROUTES[t.key] })
     },
     openPlus() {
+      // #ifdef MP
+      if (!requireLogin()) return
+      // #endif
       this.recordShow = true
     },
     onSaved() {
@@ -154,6 +188,11 @@ export default {
   transition: all 0.2s ease;
 }
 .tb-svg {
+  width: 42rpx;
+  height: 42rpx;
+  display: block;
+}
+.tb-img {
   width: 42rpx;
   height: 42rpx;
   display: block;

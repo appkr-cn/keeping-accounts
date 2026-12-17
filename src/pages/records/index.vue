@@ -151,9 +151,8 @@
         <view v-if="!currentTargets.length" class="empty">暂无愿望</view>
       </block>    </view>
 
-    <!-- #ifdef H5 -->
+    <!-- 底部导航（双端自绘，跟随双主题） -->
     <app-tabbar active="records" />
-    <!-- #endif -->
 
     <record-dialog
       :show="recordShow"
@@ -187,14 +186,10 @@ import {
 import RecordDialog from '@/components/record-dialog.vue'
 import { getNav } from '@/shared/nav.js'
 import { themeState, catIcon, catTone, catToneByKey, fmtMoney } from '@/shared/theme.js'
-// #ifdef H5
 import AppTabbar from '@/components/app-tabbar.vue'
-// #endif
 
 const components = { RecordDialog }
-// #ifdef H5
 components.AppTabbar = AppTabbar
-// #endif
 
 export default {
   components,
@@ -277,6 +272,9 @@ export default {
     loadAll()
   },
   onShow() {
+    // #ifdef MP
+    try { uni.hideTabBar({ animation: false, fail() {} }) } catch (e) {}
+    // #endif
     if (this.store.recordsYm && this.store.recordsYm <= this.ym) this.selectedYm = this.store.recordsYm
     if (this.store.ready) loadAll()
   },
