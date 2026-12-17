@@ -178,7 +178,7 @@ node_modules/  dist/  build/  out/  coverage/
 
 ## 7. 提交前自查
 
-- [ ] 两端构建能过（`build:h5`、`build:mp-weixin` 输出 `DONE Build complete`）
+- [ ] 当前分支构建能过（`main` 跑 `build:h5`；平台分支跑对应平台构建，输出 `DONE Build complete`）
 - [ ] 相关测试 / 接口走查能过
 - [ ] 没有 `console.log`、断点、临时注释、调试开关
 - [ ] 没有把密钥、内网地址、个人路径写进代码

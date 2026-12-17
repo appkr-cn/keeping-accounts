@@ -136,7 +136,7 @@
 ### 4.4 我的页（`pages/mine/index.vue`）
 - 顶栏卡、用户卡、三格统计、菜单卡、说明卡全部走主题变量。
 - 菜单卡新增「🎨 界面风格」行：分段开关 `A 晴空蓝` / `B 奶油黄`，调用 `setTheme('a' | 'b')`，实时联动首页与 tabBar。
-- H5 块与 MP-WEIXIN 块保持隔离，主题改动只作用于 H5 块与共用样式变量。
+- `main` 只维护 H5 模板与样式；平台分支的专属模板和条件编译块保持隔离，合并时不要互相覆盖。
 
 ### 4.5 记一笔弹窗（`components/record-dialog.vue`）
 - 卡片 `--card` + 主题圆角/描边/阴影；tab 底 `--seg-bg`，选中 `--primary-btn-bg`；分类/账户 chips 用 `--card-soft` + 选中主按钮色；保存按钮主按钮色。
@@ -145,7 +145,7 @@
 - 顶栏卡、分组卡、字典格、编辑弹窗全部走变量；字典格用 `--card-soft`，B 加黑描边。
 
 ### 4.7 底部导航（`components/app-tabbar.vue`）
-- H5 端隐藏原生 `tabBar`，改由自绘组件固定贴底、限宽 480px 居中、带安全区；三页分别传 `active="home" / "records" / "mine"`，点击走 `uni.switchTab`。小程序端继续用原生 `tabBar`，不引用本组件。
+- H5 端隐藏原生 `tabBar`，改由自绘组件固定贴底、限宽 480px 居中、带安全区；三页分别传 `active="home" / "records" / "mine"`，点击走 `uni.switchTab`。平台分支如使用原生 `tabBar`，不引用本组件。
 - 图标为线性 SVG（`stroke="currentColor"`），随 `color` 自动换肤。
 - **A · 晴空蓝**：导航条白底、顶部 1rpx `--line` 细线、柔蓝上阴影；选中项 = 蓝色胶囊底（`--brand`）+ 白色图标 + 蓝色加粗文字；未选中 = `--text-muted` 灰蓝线性图标。
 - **B · 奶油黄**：导航条 `#fffdf6` 奶白底、顶部 3rpx `#2b2b2b` 黑描边、硬阴影；选中项 = 黄色贴纸方块（`#ffc83d` 底 + 3rpx 黑描边 + `3rpx 3rpx 0` 硬阴影）+ 黑色加粗文字；未选中 = `#a3937e` 棕色线性图标。
@@ -183,8 +183,8 @@ tabBar 配色：
 3. 分类类图标用 `catIcon()`，底色用 `catTone()` / `catToneByKey()`，金额用 `fmtMoney()`。
 4. 主按钮用 `--primary-btn-bg` / `--primary-btn-text`；强调文字用 `--brand-text`；危险操作用 `--danger`。
 5. 卡片直接加全局 `.card`；内嵌小块用 `--card-soft` / `--line-soft`。
-6. 改完两端构建（`npm run build:h5` / `npm run build:mp-weixin`）并对照 A、B 两套截图走查：对比度、描边不断裂、长金额不换行溢出。
-7. 不改动 `src/mp/**`、`cloudfunctions/**` 受保护区；不改动数据口径。
+6. 改完当前分支构建（`main` 跑 `npm run build:h5`；平台分支跑对应平台构建），并对照 A、B 两套截图走查：对比度、描边不断裂、长金额不换行溢出。
+7. 平台专属代码只在对应分支维护；不改动数据口径。
 
 ---
 
