@@ -1,7 +1,7 @@
 // H5 账本数据层：免登录，数据来自本地后端 API（h5/api/index.h5.js），SQLite 落库。
 // 状态单例复用 shared/state.js，不重复定义。
 import { store, applyData } from '@/shared/state.js'
-import { api } from '@/h5/api/index.h5.js'
+import { api, dataApi } from '@/h5/api/index.h5.js'
 
 // H5 不拦截记账
 function requireLogin() {
@@ -41,4 +41,12 @@ function logout() {
   return loadAll(true)
 }
 
-export { store, loadAll, requireLogin, loginWith, refreshUser, logout }
+// 应用启动：账本为空时自动载入示例数据，然后拉取全量
+async function bootLoad() {
+  try {
+    await dataApi.ensureSample()
+  } catch (e) {}
+  return loadAll()
+}
+
+export { store, loadAll, bootLoad, requireLogin, loginWith, refreshUser, logout }

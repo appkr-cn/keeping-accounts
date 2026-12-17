@@ -127,10 +127,13 @@
               <view
                 v-for="t in targetList"
                 :key="t._id"
-                class="rd-chip"
+                class="rd-chip rd-target"
                 :class="{ on: targetId === t._id }"
                 @tap="selectTarget(t)"
-              >{{ t.name }}（已存{{ Number(t.savedAmount).toFixed(0) }}）</view>
+              >
+                <text class="rd-target-name">{{ t.name }}</text>
+                <text v-if="Number(t.savedCount) > 0" class="rd-badge">{{ t.savedCount }}</text>
+              </view>
             </view>
             <view v-else class="rd-empty">暂无愿望，可在下方名称处新建</view>
             <input class="rd-input" v-model="targetName" placeholder="或输入新目标名称" placeholder-class="rd-ph" />
@@ -187,7 +190,8 @@ export default {
     wishList: { type: Array, default: () => [] },
     // 显示哪些类型：首页全部 4 个；也可限制
     tabs: { type: Array, default: () => ['expense', 'income', 'repayment', 'saving'] },
-    defaultType: { type: String, default: 'expense' }
+    defaultType: { type: String, default: 'expense' },
+    presetTargetId: { type: String, default: '' }
   },
   data() {
     return {
@@ -223,7 +227,10 @@ export default {
     },
     categories() { return this.store.meta.expenseCategories },
     sources() { return this.store.meta.incomeSources },
-    accounts() { return this.store.meta.accounts },
+    accounts() {
+      const m = this.store.meta || {}
+      return [...(m.accounts || []), ...(m.eWallets || [])]
+    },
     cards() { return this.store.meta.creditCards },
     repayAccounts() { return this.accounts },
     targetList() {
@@ -258,6 +265,10 @@ export default {
         this.savingAccount = this.ensureValid(this.accounts, 'wechat')
         this.targetId = ''
         this.targetName = ''
+        if (this.formType === 'saving' && this.presetTargetId) {
+          const t = this.targetList.find((x) => x._id === this.presetTargetId)
+          if (t) this.selectTarget(t)
+        }
         this.editId = ''
         this.editKind = ''
       }
@@ -297,7 +308,7 @@ export default {
       this.recognizing = true
       try {
         const data = await recognize.recognizeFromScreenshot({
-          onStart: () => { this.ocrStage = '选择图片…' },
+          onStart: () => { this.ocrStage = '识别截图' },
           onUpload: () => { this.ocrStage = '上传识别中…' },
           onRetry: () => { this.ocrStage = '重试…' }
         })
@@ -343,9 +354,10 @@ export default {
           if (this.targetId) {
             const target = this.targetList.find((x) => x._id === this.targetId)
             const saved = Number(target ? target.savedAmount : 0) + amt
-            await api.update(this.targetId, { savedAmount: saved, sourceAccount: source }, amt)
+            const savedCount = Number(target && target.savedCount ? target.savedCount : 0) + 1
+            await api.update(this.targetId, { savedAmount: saved, savedCount, sourceAccount: source }, amt)
           } else if (this.targetName.trim()) {
-            await api.create({ name: this.targetName.trim(), targetAmount: amt, savedAmount: amt, sourceAccount: source }, amt)
+            await api.create({ name: this.targetName.trim(), targetAmount: amt, savedAmount: amt, savedCount: 1, sourceAccount: source }, amt)
           } else {
             uni.hideLoading()
             return uni.showToast({ icon: 'none', title: '请选择或输入目标名称' })
@@ -373,55 +385,61 @@ export default {
   left: 0; top: 0; right: 0; bottom: 0;
   background: rgba(15, 23, 42, 0.55);
   z-index: 999;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 60rpx 40rpx;
+  padding: 60rpx 24rpx;
 }
 .rd-card {
   width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
   max-height: 82vh;
-  background: $card;
-  border-radius: 28rpx;
+  background: var(--card, $card);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  border-radius: var(--radius-card, 28rpx);
+  box-shadow: var(--shadow-card, none);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .rd-head {
-  padding: $sp-6 $sp-6 0;
+  padding: 24rpx 24rpx 0;
 }
 .rd-tabs {
   display: flex;
-  background: $line;
+  background: var(--seg-bg, $line);
   border-radius: $radius-pill;
   padding: 6rpx;
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
 }
 .rd-tab {
   flex: 1;
   text-align: center;
   padding: 16rpx 0;
   font-size: $fs-body;
-  color: $text-sub;
+  color: var(--text-sub, $text-sub);
   border-radius: $radius-pill;
   transition: all 0.2s;
   &.active {
-    color: #fff;
-    font-weight: 600;
-    background: $expense;
+    color: var(--primary-btn-text, #fff);
+    font-weight: 700;
+    background: var(--primary-btn-bg, $expense);
   }
-  &.income.active { background: $brand; }
-  &.repayment.active { background: $text-sub; }
-  &.saving.active { background: $brand; }
+  &.income.active { background: var(--seg-on-bg, $brand); color: var(--seg-on-text, #fff); }
+  &.repayment.active { background: var(--seg-on-bg, $text-sub); color: var(--seg-on-text, #fff); }
+  &.saving.active { background: var(--seg-on-bg, $brand); color: var(--seg-on-text, #fff); }
 }
 .rd-body {
   flex: 1;
-  padding: $sp-4 $sp-6;
+  padding: 20rpx 24rpx;
   max-height: 60vh;
 }
 .rd-amount {
   display: flex;
   align-items: center;
-  background: $line-soft;
+  background: var(--line-soft, $line-soft);
   border-radius: 20rpx;
   padding: $sp-1 $sp-5;
   margin-bottom: $sp-2;
@@ -429,7 +447,7 @@ export default {
 .rd-symbol {
   font-size: $fs-card-amount;
   font-weight: 700;
-  color: $text-main;
+  color: var(--text-main, $text-main);
   margin-right: $sp-2;
 }
 .rd-amount-input {
@@ -437,19 +455,20 @@ export default {
   height: 96rpx;
   line-height: 96rpx;
   font-size: 56rpx;
-  font-weight: 700;
-  color: $text-main;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
   text-align: left;
 }
 .rd-ph {
-  color: $text-muted;
+  color: var(--text-muted, $text-muted);
   font-weight: 400;
 }
 .rd-ocr {
   flex-shrink: 0;
-  background: $expense;
-  color: #fff;
+  background: var(--primary-btn-bg, $expense);
+  color: var(--primary-btn-text, #fff);
   font-size: $fs-sub;
+  font-weight: 600;
   padding: 14rpx $sp-5;
   border-radius: $radius-pill;
 }
@@ -458,9 +477,9 @@ export default {
 }
 .rd-sec-title {
   font-size: $fs-sub;
-  color: $text-sub;
+  color: var(--text-sub, $text-sub);
   margin-bottom: 14rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
 .rd-grid {
   display: flex;
@@ -470,62 +489,100 @@ export default {
 .rd-chip {
   width: calc((100% - 16rpx * 3) / 4);
   text-align: center;
-  padding: 18rpx 0;
+  padding: 14rpx 0;
   font-size: $fs-sub;
-  color: $text-sub;
-  background: $line;
-  border: 2rpx solid transparent;
-  border-radius: $radius-chip;
+  color: var(--text-sub, $text-sub);
+  background: var(--card-soft, $line);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  border-radius: var(--radius-chip);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   &.on {
-    color: #fff;
-    background: $expense;
-    font-weight: 600;
+    color: var(--primary-btn-text, #fff);
+    background: var(--primary-btn-bg, $expense);
+    font-weight: 700;
   }
 }
 .cols-2 .rd-chip { width: calc((100% - 16rpx) / 2); }
 .cols-3 .rd-chip { width: calc((100% - 16rpx * 2) / 3); }
+/* 还愿目标选项：只显示名称，已存笔数用右上角小圆点角标 */
+.rd-chip.rd-target {
+  position: relative;
+  overflow: visible;
+  padding: 14rpx 16rpx;
+}
+.rd-target-name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rd-badge {
+  position: absolute;
+  top: -12rpx;
+  right: -10rpx;
+  min-width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  padding: 0 8rpx;
+  border-radius: 999rpx;
+  background: var(--primary-btn-bg, #3b82f6);
+  color: var(--primary-btn-text, #fff);
+  font-size: 24rpx;
+  font-weight: 800;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.16);
+}
+.theme-b .rd-badge {
+  background: #ffc83d;
+  color: #2b2b2b;
+  border: none;
+  line-height: 30rpx;
+  box-shadow: none;
+}
 .rd-input {
   width: 100%;
-  height: 88rpx;
-  line-height: 88rpx;
-  background: $line-soft;
-  border-radius: $radius-chip;
+  box-sizing: border-box;
+  height: 80rpx;
+  line-height: 80rpx;
+  background: var(--line-soft, $line-soft);
+  border-radius: var(--radius-chip);
   padding: 0 $sp-5;
   font-size: $fs-body;
-  color: $text-main;
+  color: var(--text-main, $text-main);
   margin-top: 14rpx;
 }
 .rd-date {
-  color: $text-main;
+  color: var(--text-main, $text-main);
 }
 .rd-empty {
   font-size: $fs-sub;
-  color: $text-muted;
+  color: var(--text-muted, $text-muted);
   padding: 10rpx 0;
 }
 .rd-foot {
   display: flex;
   gap: $sp-4;
-  padding: $sp-4 $sp-6 $sp-6;
-  border-top: 1rpx solid $line;
+  padding: 20rpx 24rpx 24rpx;
+  border-top: 1rpx solid var(--line, $line);
 }
 .rd-btn {
   flex: 1;
   text-align: center;
-  padding: 26rpx 0;
+  padding: 22rpx 0;
   border-radius: $radius-pill;
   font-size: $fs-action;
-  font-weight: 600;
+  font-weight: 700;
   &.cancel {
-    background: $line;
-    color: $text-sub;
+    background: var(--line, $line);
+    color: var(--text-sub, $text-sub);
   }
   &.save {
-    background: $expense;
-    color: #fff;
+    background: var(--primary-btn-bg, $expense);
+    color: var(--primary-btn-text, #fff);
   }
 }
 </style>

@@ -19,36 +19,70 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   { key: 'clothes', name: '衣服', color: '#06b6d4' },
   { key: 'electronics', name: '电子产品', color: '#6366f1' },
   { key: 'pet', name: '宠物', color: '#f97316' },
+  { key: 'dining', name: '餐饮', color: '#14b8a6' },
+  { key: 'rent', name: '房租', color: '#a855f7' },
+  { key: 'utility', name: '水电燃气', color: '#eab308' },
+  { key: 'telecom', name: '通讯', color: '#0ea5e9' },
+  { key: 'study', name: '学习', color: '#22c55e' },
+  { key: 'sport', name: '运动健身', color: '#f43f5e' },
+  { key: 'travel', name: '旅行', color: '#fb923c' },
+  { key: 'gift', name: '人情送礼', color: '#e11d48' },
+  { key: 'insurance', name: '保险', color: '#64748b' },
   { key: 'other', name: '其他', color: '#94a3b8' }
 ]
 
 // 收入来源
 export const DEFAULT_INCOME_SOURCES = [
   { key: 'salary', name: '工资' },
+  { key: 'bonus', name: '奖金' },
+  { key: 'parttime', name: '兼职' },
+  { key: 'invest', name: '理财收益' },
+  { key: 'redpacket', name: '红包' },
+  { key: 'reimburse', name: '报销' },
   { key: 'refund', name: '退款' },
+  { key: 'interest', name: '利息' },
   { key: 'other', name: '其他' }
 ]
 
-// 普通账户
+// 银行账户
 export const DEFAULT_ACCOUNTS = [
+  { key: 'bank_card', name: '银行卡' },
+  { key: 'cmb', name: '招商银行' },
+  { key: 'ccb', name: '建设银行' },
+  { key: 'icbc', name: '工商银行' }
+]
+
+// 电子钱包
+export const DEFAULT_EWALLETS = [
   { key: 'wechat', name: '微信' },
-  { key: 'bank_card', name: '银行卡' }
+  { key: 'alipay', name: '支付宝' },
+  { key: 'unionpay', name: '云闪付' },
+  { key: 'ecny', name: '数字人民币' }
 ]
 
 // 信用卡（还款到）
 export const DEFAULT_CREDIT_CARDS = [
   { key: 'bocom_credit', name: '交通' },
-  { key: 'cgb_credit', name: '广发' }
+  { key: 'cgb_credit', name: '广发' },
+  { key: 'cmb_credit', name: '招商' },
+  { key: 'citic_credit', name: '中信' },
+  { key: 'pingan_credit', name: '平安' }
 ]
 
 // 可编辑字典分组定义：管理页据此渲染，两端共用
 export const META_GROUPS = [
   { key: 'expenseCategories', title: '支出分类', hasColor: true },
   { key: 'incomeSources', title: '收入来源' },
-  { key: 'accounts', title: '普通账户' },
+  { key: 'accounts', title: '银行账户' },
+  { key: 'eWallets', title: '电子钱包' },
   { key: 'creditCards', title: '信用卡' }
 ]
 
+// 合并账户字典（银行账户 + 电子钱包），供记账 / 余额 / 名称映射统一使用
+export function allAccounts(meta) {
+  const m = meta || {}
+  return [...(m.accounts || []), ...(m.eWallets || [])]
+}
 const clone = (arr) => arr.map((x) => ({ ...x }))
 
 // 生成一份全新默认字典（深拷贝，避免改动污染种子常量）
@@ -57,6 +91,7 @@ export function defaultMeta() {
     expenseCategories: clone(DEFAULT_EXPENSE_CATEGORIES),
     incomeSources: clone(DEFAULT_INCOME_SOURCES),
     accounts: clone(DEFAULT_ACCOUNTS),
+    eWallets: clone(DEFAULT_EWALLETS),
     creditCards: clone(DEFAULT_CREDIT_CARDS)
   }
 }
@@ -67,7 +102,7 @@ export function metaMaps(meta) {
   const categoryMap = {}
   ;(m.expenseCategories || []).forEach((c) => { categoryMap[c.key] = c })
   const accountMap = {}
-  ;(m.accounts || []).forEach((a) => { accountMap[a.key] = a.name })
+  allAccounts(m).forEach((a) => { accountMap[a.key] = a.name })
   ;(m.creditCards || []).forEach((c) => { accountMap[c.key] = `${c.name}信用卡` })
   const sourceMap = {}
   ;(m.incomeSources || []).forEach((s) => { sourceMap[s.key] = s.name })
@@ -79,5 +114,5 @@ export function metaMaps(meta) {
 // ---------- 旧别名兼容（新代码请使用上面的默认常量与 defaultMeta） ----------
 export const EXPENSE_CATEGORIES = DEFAULT_EXPENSE_CATEGORIES
 export const INCOME_SOURCES = DEFAULT_INCOME_SOURCES
-export const ACCOUNTS = [...DEFAULT_ACCOUNTS, ...DEFAULT_CREDIT_CARDS]
+export const ACCOUNTS = [...DEFAULT_ACCOUNTS, ...DEFAULT_EWALLETS, ...DEFAULT_CREDIT_CARDS]
 export const CREDIT_CARDS = DEFAULT_CREDIT_CARDS

@@ -1,52 +1,129 @@
 <template>
-  <view class="page-wrap">
+  <view class="page-wrap" :class="theme ? 'theme-' + theme : ''">
     <!-- #ifdef H5 -->
     <view class="top">
       <view :style="statusBarStyle"></view>
-      <view class="nav-title" :style="navTitleStyle">我的</view>
-      <view class="nav-version">v{{ appVersion }}</view>
+      <view class="nav-row" :style="navTitleStyle">
+        <view class="nav-title">我的</view>
+      </view>
     </view>
     <view class="body">
-      <view class="card user-card">
-        <view class="avatar">
-          <text class="avatar-ph">¥</text>
+      <!-- 登录占位（后期小程序登录） -->
+      <view class="card login-h5">
+        <view class="lh-avatar">
+          <svg class="lh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="8.5" r="4" />
+            <path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5" />
+          </svg>
         </view>
-        <view class="user-info">
-          <view class="user-name">本地账本</view>
-          <view class="user-sub">本地模式 · 数据仅保存在这台设备，不上云</view>
+        <view class="lh-info">
+          <view class="lh-name">未登录</view>
+          <view class="lh-desc">登录功能将在小程序版上线，当前网页版免登录使用</view>
         </view>
+        <view class="lh-btn" @tap="onLoginTap">登录</view>
       </view>
 
       <view class="card stat-card">
         <view class="stat-cell">
-          <view class="stat-num amount">{{ expenseCount }}</view>
-          <view class="stat-label">支出笔数</view>
+          <view class="stat-ico">
+            <svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+              <path d="M8 3.2v3.6M16 3.2v3.6M3.5 10h17" />
+            </svg>
+          </view>
+          <view class="stat-info">
+            <view class="stat-label">记账天数</view>
+            <view class="stat-num-row">
+              <text class="stat-num amount">{{ recordDays }}</text>
+              <text class="stat-unit">天</text>
+            </view>
+          </view>
         </view>
         <view class="stat-cell">
-          <view class="stat-num amount">{{ incomeCount }}</view>
-          <view class="stat-label">收入笔数</view>
+          <view class="stat-ico">
+            <svg class="stat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="3.5" width="14" height="17" rx="3" />
+              <path d="M9 8.5h6M9 12.5h6M9 16.5h3.6" />
+            </svg>
+          </view>
+          <view class="stat-info">
+            <view class="stat-label">记账笔数</view>
+            <view class="stat-num-row">
+              <text class="stat-num amount">{{ recordCount }}</text>
+              <text class="stat-unit">笔</text>
+            </view>
+          </view>
         </view>
-        <view class="stat-cell">
-          <view class="stat-num amount">{{ targetCount }}</view>
-          <view class="stat-label">目标数</view>
+      </view>
+
+      <view class="write-banner">
+        <view class="wb-left">
+          <view class="wb-title">来上亿笔</view>
+          <view class="wb-sub">记好每一笔，奔向一个亿</view>
+          <view class="wb-line"></view>
         </view>
+        <image class="wb-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
       </view>
 
       <view class="card menu-card">
         <view class="menu-item" @tap="openTaxonomy">
           <text class="menu-icon">🗂️</text>
-          <text class="menu-name">分类与账户管理</text>
+          <text class="menu-name">分类与字典管理</text>
           <text class="menu-arrow">›</text>
+        </view>
+        <view class="menu-item style-item">
+          <text class="menu-icon">🎨</text>
+          <text class="menu-name">界面风格</text>
+          <view class="seg">
+            <view class="seg-btn" :class="{ on: theme === 'a' }" @tap.stop="selectTheme('a')">
+              <text class="seg-emoji">☁️</text>晴空蓝
+            </view>
+            <view class="seg-btn" :class="{ on: theme === 'b' }" @tap.stop="selectTheme('b')">
+              <text class="seg-emoji">🎨</text>奶油黄
+            </view>
+          </view>
         </view>
       </view>
 
-      <view class="card note-card">
-        <view class="note-title">说明</view>
-        <view class="note-text">· H5 版本无需登录，所有记账数据存储在本机浏览器。</view>
-        <view class="note-text">· 清除浏览器站点数据后，本地账本会被一并清除。</view>
-        <view class="note-text">· 云端同步、微信登录、截图识别等能力以微信小程序版为准。</view>
+      <view class="card data-card">
+        <view class="data-head">
+          <view>
+            <view class="data-title">数据管理</view>
+          </view>
+          <view v-if="sampleCount > 0" class="data-badge">含示例 {{ sampleCount }} 条</view>
+        </view>
+        <view class="data-grid">
+          <view class="data-btn" @tap="onBackup">
+            <text class="db-ico">📤</text>
+            <text class="db-name">备份账单</text>
+            <text class="db-tip">导出 JSON 文件</text>
+          </view>
+          <view class="data-btn" @tap="onImport">
+            <text class="db-ico">📥</text>
+            <text class="db-name">导入账单</text>
+            <text class="db-tip">从 JSON 恢复</text>
+          </view>
+          <view class="data-btn" :class="{ disabled: hasAny }" @tap="onLoadSample">
+            <text class="db-ico">🧪</text>
+            <text class="db-name">载入示例</text>
+            <text class="db-tip">{{ hasAny ? '已有数据时不可用' : '仅空账本可用' }}</text>
+          </view>
+          <view class="data-btn" :class="{ disabled: sampleCount === 0 }" @tap="onClearSample">
+            <text class="db-ico">🧹</text>
+            <text class="db-name">清空示例</text>
+            <text class="db-tip">只删示例数据</text>
+          </view>
+        </view>
+        <view class="data-danger" :class="{ disabled: !hasAny }" @tap="onClearAll">
+          <text class="dd-ico">🗑️</text>
+          <text class="dd-name">清空全部</text>
+          <text class="dd-tip">删除全部账单并重置字典</text>
+        </view>
       </view>
+
     </view>
+    <view class="ver-foot">v{{ appVersion }}</view>
+    <app-tabbar active="mine" />
     <!-- #endif -->
 
     <!-- #ifdef MP-WEIXIN -->
@@ -202,9 +279,14 @@
 <script>
 // #ifdef H5
 import { store, loadAll } from '@/h5/store.h5.js'
+import { dataApi } from '@/h5/api/index.h5.js'
+import { ledgerHasAnyData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'
+import { themeState, setTheme } from '@/shared/theme.js'
+import AppTabbar from '@/components/app-tabbar.vue'
 
 export default {
+  components: { AppTabbar },
   data() {
     return {
       store,
@@ -214,9 +296,21 @@ export default {
     }
   },
   computed: {
-    expenseCount() { return this.store.expenses.length },
-    incomeCount() { return this.store.incomes.length },
-    targetCount() { return this.store.wishes.length }
+    theme() { return themeState.current },
+    recordDays() {
+      const set = new Set()
+      ;(this.store.expenses || []).forEach((e) => { if (e.expenseDate) set.add(e.expenseDate) })
+      ;(this.store.incomes || []).forEach((it) => { if (it.incomeDate) set.add(it.incomeDate) })
+      return set.size
+    },
+    recordCount() {
+      return (this.store.expenses || []).length + (this.store.incomes || []).length
+    },
+    hasAny() { return ledgerHasAnyData() },
+    sampleCount() {
+      const keys = ['expenses', 'incomes', 'creditPayments', 'wishes']
+      return keys.reduce((n, k) => n + (this.store[k] || []).filter((it) => it && it.isSample).length, 0)
+    }
   },
   onLoad() {
     const nav = getNav()
@@ -225,8 +319,148 @@ export default {
     loadAll()
   },
   methods: {
+    selectTheme(k) {
+      setTheme(k)
+    },
+    onLoginTap() {
+      uni.showModal({
+        title: '登录',
+        content: '登录功能将在微信 / 抖音小程序版上线，当前网页版免登录使用，数据保存在本机账本中。',
+        showCancel: false,
+        confirmText: '知道了'
+      })
+    },
     openTaxonomy() {
       uni.navigateTo({ url: '/pages/settings/taxonomy/index' })
+    },
+    confirmModal(title, content, confirmText = '确定') {
+      return new Promise((resolve) => {
+        uni.showModal({
+          title,
+          content,
+          confirmText,
+          success: (r) => resolve(!!r.confirm),
+          fail: () => resolve(false)
+        })
+      })
+    },
+    pickJsonFile() {
+      return new Promise((resolve, reject) => {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.json,application/json'
+        input.style.display = 'none'
+        document.body.appendChild(input)
+        input.onchange = () => {
+          const file = input.files && input.files[0]
+          document.body.removeChild(input)
+          if (!file) return resolve(null)
+          const reader = new FileReader()
+          reader.onload = () => resolve(String(reader.result || ''))
+          reader.onerror = () => reject(new Error('读取文件失败'))
+          reader.readAsText(file)
+        }
+        input.click()
+      })
+    },
+    async onBackup() {
+      try {
+        uni.showLoading({ title: '导出中…', mask: true })
+        const data = await dataApi.backup()
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const d = new Date()
+        const pad = (n) => String(n).padStart(2, '0')
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `keeping-accounts-backup-${stamp}.json`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '备份已导出' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '导出失败' })
+      }
+    },
+    async onImport() {
+      let text = ''
+      try {
+        text = await this.pickJsonFile()
+      } catch (e) {
+        return uni.showToast({ icon: 'none', title: e.message || '读取文件失败' })
+      }
+      if (text == null) return
+      let payload = null
+      try {
+        payload = JSON.parse(text)
+      } catch (e) {
+        return uni.showToast({ icon: 'none', title: '不是有效的 JSON 文件' })
+      }
+      if (!payload || payload.app !== 'keeping-accounts' || !payload.data) {
+        return uni.showToast({ icon: 'none', title: '备份文件格式不正确' })
+      }
+      const ok = await this.confirmModal('导入账单', '将用备份文件覆盖当前全部账单（含示例与手动添加），不可恢复，确定继续？', '覆盖导入')
+      if (!ok) return
+      try {
+        uni.showLoading({ title: '导入中…', mask: true })
+        const res = await dataApi.importBackup(payload)
+        await loadAll(true)
+        uni.hideLoading()
+        const c = res.counts || {}
+        uni.showToast({ icon: 'none', title: `已导入：支出${c.expenses || 0} 收入${c.incomes || 0} 还款${c.creditPayments || 0} 愿望${c.wishes || 0}` })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '导入失败' })
+      }
+    },
+    async onLoadSample() {
+      if (this.hasAny) return uni.showToast({ icon: 'none', title: '已有数据时不可载入示例' })
+      const ok = await this.confirmModal('载入示例', '当前账本为空，将写入示例数据（带示例标记，可随时清空），确定继续？')
+      if (!ok) return
+      try {
+        uni.showLoading({ title: '载入中…', mask: true })
+        await dataApi.loadSample()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '示例数据已载入' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '载入失败' })
+      }
+    },
+    async onClearSample() {
+      if (this.sampleCount === 0) return uni.showToast({ icon: 'none', title: '当前没有示例数据' })
+      const ok = await this.confirmModal('清空示例', `将删除 ${this.sampleCount} 条示例数据，你手动添加的记录不受影响，确定继续？`, '清空示例')
+      if (!ok) return
+      try {
+        uni.showLoading({ title: '清理中…', mask: true })
+        await dataApi.clearSample()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '示例数据已清空' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '清理失败' })
+      }
+    },
+    async onClearAll() {
+      if (!this.hasAny) return uni.showToast({ icon: 'none', title: '账本已经是空的' })
+      const ok = await this.confirmModal('清空全部', '将删除全部账单（含示例与手动添加），并把分类、账户字典恢复默认，不可恢复，确定继续？', '全部删除')
+      if (!ok) return
+      try {
+        uni.showLoading({ title: '清空中…', mask: true })
+        await dataApi.clearAll()
+        await loadAll(true)
+        uni.hideLoading()
+        uni.showToast({ icon: 'success', title: '已清空全部数据' })
+      } catch (e) {
+        uni.hideLoading()
+        uni.showToast({ icon: 'none', title: e.message || '清空失败' })
+      }
     }
   }
 }
@@ -391,25 +625,84 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.page-wrap {
+  padding-top: 24rpx;
+  padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
+}
 .top {
-  background: $card;
-  margin: $sp-5 $sp-6 0;
-  padding: $sp-6;
-  border-radius: $radius-card;
+  padding: 0 $sp-6;
+}
+.nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .nav-title {
-  color: $text-main;
+  color: var(--text-main, $text-main);
   font-size: $fs-nav;
-  font-weight: 700;
+  font-weight: 800;
   display: flex;
   align-items: center;
 }
-.nav-version {
+.nav-project {
+  font-size: $fs-sub;
+  font-weight: 700;
+  color: var(--text-sub, $text-sub);
+  letter-spacing: 1rpx;
+}
+.ver-foot {
+  text-align: center;
   font-size: $fs-caption;
-  color: $text-muted;
-  margin-top: 6rpx;
+  color: var(--text-muted, $text-muted);
+  padding: 36rpx 0 8rpx;
 }
 .body { padding: $sp-5 $sp-6; }
+
+/* 登录占位卡（后期小程序登录） */
+.login-h5 {
+  display: flex;
+  align-items: center;
+  padding: 28rpx;
+  margin-bottom: $sp-4;
+}
+.lh-avatar {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 50%;
+  background: var(--brand-soft, $line);
+  color: var(--brand-text, $brand);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.lh-svg { width: 44rpx; height: 44rpx; display: block; }
+.lh-info { flex: 1; min-width: 0; margin-left: $sp-4; }
+.lh-name {
+  font-size: $fs-body;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
+  line-height: 1.3;
+}
+.lh-desc {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: var(--text-muted, $text-muted);
+  line-height: 1.4;
+}
+.lh-btn {
+  flex-shrink: 0;
+  margin-left: $sp-3;
+  padding: 14rpx 32rpx;
+  border-radius: $radius-pill;
+  background: var(--brand, $brand);
+  color: var(--brand-contrast, #fff);
+  font-size: 26rpx;
+  font-weight: 800;
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  box-shadow: var(--shadow-btn, none);
+}
 
 /* 未登录 */
 .guest {
@@ -507,8 +800,9 @@ export default {
 .avatar {
   width: $avatar-md;
   height: $avatar-md;
-  border-radius: 50%;
-  background: #d1fae5;
+  border-radius: var(--icon-radius, 50%);
+  border: var(--icon-border-w, 0rpx) solid var(--icon-border, transparent);
+  background: var(--brand-soft, #d1fae5);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -518,12 +812,12 @@ export default {
 .avatar-img { width: 100%; height: 100%; }
 .avatar-ph {
   font-size: $fs-card-amount;
-  font-weight: 700;
-  color: #0b8a68;
+  font-weight: 800;
+  color: var(--brand-text, #0b8a68);
 }
 .user-info { flex: 1; margin-left: $sp-5; min-width: 0; }
 .user-name-row { display: flex; align-items: center; flex-wrap: wrap; }
-.user-name { font-size: $fs-title; font-weight: 700; color: $text-main; }
+.user-name { font-size: $fs-title; font-weight: 800; color: var(--text-main, $text-main); }
 .user-phone {
   font-size: $fs-caption;
   color: #0b8a68;
@@ -532,33 +826,151 @@ export default {
   padding: 2rpx $sp-3;
   margin-left: 14rpx;
 }
-.user-sub { font-size: $fs-caption; color: $text-muted; margin-top: $sp-1; }
-.user-arrow { font-size: $fs-card-amount; color: #cbd5e1; }
+.user-sub { font-size: $fs-caption; color: var(--text-sub, $text-muted); margin-top: $sp-1; }
+.user-arrow { font-size: $fs-card-amount; color: var(--text-muted, #cbd5e1); }
 .stat-card {
   margin-top: $sp-4;
   display: flex;
-  padding: 30rpx 0;
+  align-items: center;
+  padding: 30rpx 28rpx;
 }
 .stat-cell {
   flex: 1;
-  text-align: center;
-  border-right: 1rpx solid $line;
-  &:last-child { border-right: none; }
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 48rpx;
+  padding: 0;
+  min-width: 0;
 }
-.stat-num { font-size: $fs-stat; font-weight: 800; color: $brand; }
-.stat-label { font-size: $fs-caption; color: $text-muted; margin-top: $sp-1; }
+.stat-ico {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: var(--brand-soft, #e6f2ff);
+  color: var(--brand-text, $brand);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.stat-svg { width: 36rpx; height: 36rpx; display: block; }
+.stat-info {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10rpx;
+}
+.stat-label {
+  font-size: 24rpx;
+  color: var(--text-sub, $text-muted);
+  white-space: nowrap;
+}
+.stat-num-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4rpx;
+  margin-top: 0;
+  white-space: nowrap;
+}
+.stat-num {
+  font-size: 42rpx;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
+  line-height: 1.15;
+}
+.stat-unit { font-size: 24rpx; color: var(--text-sub, $text-muted); font-weight: 600; }
+
+/* 留一笔横幅 */
+.write-banner {
+  margin-top: 24rpx;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26rpx 20rpx 26rpx 28rpx;
+  border-radius: var(--radius-card, $radius-card);
+  background: var(--hero-bg, linear-gradient(135deg, #7dbeff 0%, #4f9cf9 55%, #3b82f6 100%));
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  box-shadow: var(--shadow-card, none);
+}
+.wb-left { flex: 1; min-width: 0; color: var(--hero-text, #fff); }
+.wb-title {
+  font-size: 46rpx;
+  font-weight: 900;
+  letter-spacing: 2rpx;
+  line-height: 1.2;
+  color: var(--hero-text, #fff);
+}
+.theme-b .wb-title {
+  color: #2b2b2b;
+  text-shadow: none;
+}
+.wb-sub {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
+}
+.wb-line {
+  width: 150rpx;
+  height: 8rpx;
+  margin-top: 18rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.42);
+}
+.theme-b .wb-line { background: rgba(43, 43, 43, 0.22); }
+.wb-mascot {
+  width: 224rpx;
+  height: 224rpx;
+  flex-shrink: 0;
+  margin: -24rpx -6rpx -30rpx 0;
+  filter: drop-shadow(0 10rpx 14rpx rgba(0, 0, 0, 0.14));
+}
+.theme-b .wb-mascot {
+  filter: none;
+}
 .menu-card { margin-top: $sp-4; padding: 0 $sp-6; }
 .menu-item {
   display: flex;
   align-items: center;
   padding: 30rpx 0;
-  border-bottom: 1rpx solid $line-soft;
+  border-bottom: 1rpx solid var(--line-soft, $line-soft);
   &:last-child { border-bottom: none; }
 }
 .menu-icon { font-size: 34rpx; margin-right: $sp-4; }
-.menu-name { flex: 1; font-size: $fs-body; color: $text-main; }
-.menu-state { font-size: $fs-caption; color: $text-muted; margin-right: $sp-2; }
-.menu-arrow { font-size: $fs-nav; color: #cbd5e1; }
+.menu-name { flex: 1; font-size: $fs-body; font-weight: 600; color: var(--text-main, $text-main); }
+.menu-state { font-size: $fs-caption; color: var(--text-muted, $text-muted); margin-right: $sp-2; }
+.menu-arrow { font-size: $fs-nav; color: var(--text-muted, #cbd5e1); }
+.style-item { gap: 8rpx; }
+.seg {
+  display: flex;
+  gap: 6rpx;
+  padding: 6rpx;
+  border-radius: 999rpx;
+  background: var(--seg-bg, $line);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  flex-shrink: 0;
+}
+.seg-btn {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--text-sub, $text-sub);
+  white-space: nowrap;
+  transition: all 0.18s ease;
+  &.on {
+    background: var(--seg-on-bg, $brand);
+    color: var(--seg-on-text, #fff);
+    box-shadow: none;
+  }
+}
+.seg-emoji { font-size: 24rpx; line-height: 1; }
 .logout-btn {
   margin-top: 40rpx;
   text-align: center;
@@ -576,9 +988,91 @@ export default {
   margin-top: 18rpx;
 }
 
-.note-card { margin-top: $sp-4; padding: $pad-card; }
-.note-title { font-size: $fs-body; font-weight: 700; color: $text-main; margin-bottom: $sp-3; }
-.note-text { font-size: $fs-sub; color: $text-sub; line-height: 1.8; }
+/* 数据管理 */
+.data-card { margin-top: $sp-4; padding: $pad-card; }
+.data-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $sp-4;
+}
+.data-title {
+  font-size: $fs-body;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
+}
+.data-sub {
+  margin-top: 4rpx;
+  font-size: $fs-caption;
+  color: var(--text-muted, $text-muted);
+}
+.data-badge {
+  font-size: 24rpx;
+  font-weight: 700;
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--brand-soft, $line-soft);
+  color: var(--brand-text, $text-sub);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  white-space: nowrap;
+}
+.data-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.data-btn {
+  width: calc((100% - 16rpx) / 2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20rpx 22rpx;
+  border-radius: var(--radius-sub, $radius-chip);
+  background: var(--card-soft, $line-soft);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  transition: opacity 0.18s ease;
+}
+.db-ico { font-size: 32rpx; line-height: 1; margin-bottom: 10rpx; }
+.db-name {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--text-main, $text-main);
+}
+.db-tip {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: var(--text-muted, $text-muted);
+  line-height: 1.4;
+}
+.data-danger {
+  margin-top: 16rpx;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 20rpx 22rpx;
+  border-radius: var(--radius-sub, $radius-chip);
+  background: rgba(239, 68, 68, 0.08);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  transition: opacity 0.18s ease;
+}
+.dd-ico { font-size: 30rpx; line-height: 1; }
+.dd-name {
+  font-size: 27rpx;
+  font-weight: 700;
+  color: var(--danger, #ef4444);
+  flex-shrink: 0;
+}
+.dd-tip {
+  flex: 1;
+  text-align: right;
+  font-size: 24rpx;
+  color: var(--text-muted, $text-muted);
+}
+.data-btn.disabled,
+.data-danger.disabled {
+  opacity: 0.4;
+}
+
 
 /* 弹窗 */
 .mask {
@@ -589,10 +1083,15 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 56rpx;
+  padding: 48rpx 40rpx;
+  overflow-y: auto;
 }
 .login-card {
   width: 100%;
+  max-width: 420px;
+  max-height: 86vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   background: #fff;
   border-radius: 28rpx;
   padding: 40rpx 36rpx;

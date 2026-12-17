@@ -1,5 +1,5 @@
 // H5 前端数据层：浏览器直连同源后端 /api 接口（替代旧的 localStorage 仓储）。
-// 方法命名与旧 local-db / meta-db 保持同构，页面与弹窗仅切换 import 来源，不改业务流程。
+// 统一走同源后端 /api，页面与弹窗直接调用各业务 api。
 // 开发态由 vite 把 /api 代理到本地后端（见 vite.config.js）；生产态后端 express 直接托管产物。
 
 async function request(path, { method = 'GET', body } = {}) {
@@ -19,6 +19,21 @@ export const api = {
   getMeta: () => request('/api/meta'),
   // 更新单个字典分组，返回最新整份字典
   saveGroup: (key, list) => request(`/api/meta/${key}`, { method: 'POST', body: { list } })
+}
+
+// ---------- 账单数据管理 ----------
+export const dataApi = {
+  backup: () => request('/api/backup'),
+  importBackup: (payload) => request('/api/import', { method: 'POST', body: payload }),
+  ensureSample: () => request('/api/sample/ensure', { method: 'POST' }),
+  loadSample: () => request('/api/sample/load', { method: 'POST' }),
+  clearSample: () => request('/api/sample', { method: 'DELETE' }),
+  clearAll: () => request('/api/all', { method: 'DELETE' })
+}
+
+// ---------- 账户余额校准（仅银行账户/电子钱包；信用卡走还款） ----------
+export const balanceApi = {
+  set: (accountType, balance) => request(`/api/balances/${accountType}`, { method: 'PUT', body: { balance } })
 }
 
 // ---------- 支出 ----------
@@ -44,7 +59,7 @@ export const creditApi = {
   remove: (id) => request(`/api/credit-payments/${id}`, { method: 'DELETE' })
 }
 
-// ---------- 愿望（amt 为旧仓储签名遗留，后端按 payload 落库） ----------
+// ---------- 愿望（存钱金额并入 savedAmount/savedCount，余额由服务端按 wishes 推算） ----------
 export const wishApi = {
   list: () => request('/api/wishes'),
   create: (payload) => request('/api/wishes', { method: 'POST', body: payload }),

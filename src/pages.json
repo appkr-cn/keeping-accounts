@@ -29,6 +29,14 @@
       }
     },
     {
+      "path": "pages/accounts/index",
+      "style": {
+        "navigationBarTitleText": "账户管理",
+        "navigationStyle": "custom",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/settings/taxonomy/index",
       "style": {
         "navigationBarTitleText": "分类与账户管理",
@@ -60,6 +68,12 @@
         "text": "记录",
         "iconPath": "static/tab/record.png",
         "selectedIconPath": "static/tab/record-active.png"
+      },
+      {
+        "pagePath": "pages/accounts/index",
+        "text": "账户",
+        "iconPath": "static/tab/account.png",
+        "selectedIconPath": "static/tab/account-active.png"
       },
       {
         "pagePath": "pages/mine/index",

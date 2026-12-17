@@ -13,19 +13,25 @@ export const store = reactive({
   expenses: [],
   incomes: [],
   balances: [],
+  initialBalances: [],
+  balanceHistory: [],
   creditPayments: [],
   wishes: [],
   stats: { monthExpense: '0.00', monthIncome: '0.00', categoryBreakdown: [], sevenDays: [] },
   // 可编辑字典（分类 / 账户等）
   meta: defaultMeta(),
   // 总余额
-  totalBalance: '0.00'
+  totalBalance: '0.00',
+  // 首页与记录页共享的当前月份（YYYY-MM）
+  recordsYm: ''
 })
 
 export function applyData(d) {
   store.expenses = d.expenses || []
   store.incomes = d.incomes || []
   store.balances = d.balances || []
+  store.initialBalances = d.initialBalances || []
+  store.balanceHistory = d.balanceHistory || []
   store.creditPayments = d.creditPayments || []
   store.wishes = d.wishes || []
   if (d.stats) store.stats = d.stats
@@ -33,9 +39,24 @@ export function applyData(d) {
   calcTotal()
 }
 
+// 账本是否已有任意数据（支出 / 收入 / 还款 / 愿望）
+export function ledgerHasAnyData() {
+  return ['expenses', 'incomes', 'creditPayments', 'wishes'].some((k) => (store[k] || []).length > 0)
+}
+
+// 账本中是否包含示例数据
+export function ledgerHasSampleData() {
+  return ['expenses', 'incomes', 'creditPayments', 'wishes'].some((k) => (store[k] || []).some((it) => it && it.isSample))
+}
+
 export function calcTotal() {
-  // 总余额 = 各账户 currentBalance 之和（信用卡为负债，正常计入）
+  // 总余额 = 银行账户合计 + 电子钱包合计（信用卡不参与总余额）
+  const meta = store.meta || {}
+  const keys = [...(meta.accounts || []), ...(meta.eWallets || [])].map((a) => a && a.key).filter(Boolean)
+  const set = new Set(keys)
   let t = 0
-  ;(store.balances || []).forEach((b) => { t += Number(b.currentBalance || 0) })
+  ;(store.balances || []).forEach((b) => {
+    if (!keys.length || set.has(b.accountType)) t += Number(b.currentBalance || 0)
+  })
   store.totalBalance = t.toFixed(2)
 }

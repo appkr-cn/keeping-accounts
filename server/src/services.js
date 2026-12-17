@@ -1,5 +1,5 @@
 // 业务计算：余额按流水推算、本月收支与分类占比、近 7 天支出。口径对齐小程序云函数与 H5 本地仓储。
-import { db, mapExpense, mapIncome, mapCredit, mapWish } from './db.js'
+import { db, mapExpense, mapIncome, mapCredit, mapWish, metaAccountKeys, getInitialBalances, listInitialBalances, listBalanceHistory } from './db.js'
 
 // 固定账户集合（与前端字典一致；信用卡为负债账户）
 export const ACCOUNT_KEYS = ['wechat', 'bank_card', 'bocom_credit', 'cgb_credit']
@@ -26,18 +26,23 @@ export function listWishes() {
 }
 
 // ---------- 余额推算 ----------
-// currentBalance = 累计收入 − 累计支出 − 还款划出(sourceAccount) + 信用卡还款划入(cardType)
-export function computeBalances(expenses, incomes, credits) {
-  const agg = Object.fromEntries(ACCOUNT_KEYS.map((k) => [k, { expense: 0, income: 0, payOut: 0, payIn: 0 }]))
+// currentBalance = 初始金额 + 累计收入 − 累计支出 − 还款划出(sourceAccount) + 信用卡还款划入(cardType) − 还愿存入(wishes.sourceAccount)
+export function computeBalances(expenses, incomes, credits, meta, wishes = [], initialMap = null) {
+  const init = initialMap || getInitialBalances()
+  const keys = meta ? metaAccountKeys(meta) : ACCOUNT_KEYS
+  const agg = Object.fromEntries(keys.map((k) => [k, { expense: 0, income: 0, payOut: 0, payIn: 0, wishOut: 0 }]))
   expenses.forEach((e) => { if (agg[e.accountType]) agg[e.accountType].expense += Number(e.amount || 0) })
   incomes.forEach((i) => { if (agg[i.accountType]) agg[i.accountType].income += Number(i.amount || 0) })
   credits.forEach((p) => {
     if (agg[p.sourceAccount]) agg[p.sourceAccount].payOut += Number(p.amount || 0)
     if (agg[p.cardType]) agg[p.cardType].payIn += Number(p.amount || 0)
   })
-  return ACCOUNT_KEYS.map((k) => {
+  wishes.forEach((w) => {
+    if (agg[w.sourceAccount]) agg[w.sourceAccount].wishOut += Number(w.savedAmount || 0)
+  })
+  return keys.map((k) => {
     const a = agg[k]
-    const current = a.income - a.expense - a.payOut + a.payIn
+    const current = Number(init[k] || 0) + a.income - a.expense - a.payOut + a.payIn - a.wishOut
     return { accountType: k, currentBalance: current.toFixed(2) }
   })
 }
@@ -103,10 +108,14 @@ export function getAll(meta) {
   const incomes = listIncomes()
   const creditPayments = listCredits()
   const wishes = listWishes()
+  const initialBalances = listInitialBalances()
+  const balanceHistory = listBalanceHistory()
   return {
     expenses,
     incomes,
-    balances: computeBalances(expenses, incomes, creditPayments),
+    balances: computeBalances(expenses, incomes, creditPayments, meta, wishes),
+    initialBalances,
+    balanceHistory,
     creditPayments,
     wishes,
     stats: computeStats(expenses, incomes, meta)

@@ -1,5 +1,5 @@
 <template>
-  <view class="page-wrap">
+  <view class="page-wrap" :class="'theme-' + theme">
     <view class="top">
       <view :style="statusBarStyle"></view>
       <view class="nav-row" :style="navTitleStyle">
@@ -34,7 +34,6 @@
         </view>
       </view>
 
-      <view class="tip">删除后，已有账单中对应的分类或账户会显示为「其他」。</view>
     </view>
 
     <!-- 新增 / 改名弹窗 -->
@@ -68,6 +67,7 @@ import { metaApi } from '@/mp/meta/index.mp.js'
 // #endif
 import { META_GROUPS } from '@/shared/config.js'
 import { getNav } from '@/shared/nav.js'
+import { themeState } from '@/shared/theme.js'
 
 export default {
   data() {
@@ -79,6 +79,9 @@ export default {
       editing: false,
       editor: { show: false, group: null, item: null, name: '' }
     }
+  },
+  computed: {
+    theme() { return themeState.current }
   },
   onLoad() {
     const nav = getNav()
@@ -153,11 +156,16 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.page-wrap {
+  padding-top: 24rpx;
+}
 .top {
-  background: $card;
-  margin: $sp-5 $sp-6 0;
+  background: var(--card, $card);
+  margin: 0 $sp-6;
   padding: $sp-6;
-  border-radius: $radius-card;
+  border-radius: var(--radius-card, $radius-card);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  box-shadow: var(--shadow-card, none);
 }
 .nav-row {
   display: flex;
@@ -171,98 +179,108 @@ export default {
   justify-content: center;
   font-size: $fs-card-amount;
   line-height: 1;
-  color: $text-main;
+  color: var(--text-main, $text-main);
   margin-left: -16rpx;
 }
 .nav-title {
   flex: 1;
   text-align: center;
-  color: $text-main;
+  color: var(--text-main, $text-main);
   font-size: $fs-nav;
-  font-weight: 700;
+  font-weight: 800;
 }
 .edit-btn {
-  width: 64rpx;
+  min-width: 96rpx;
   height: 64rpx;
+  padding: 0 8rpx;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   font-size: $fs-body;
-  color: $brand;
+  color: var(--brand-text, $brand);
   font-weight: 600;
-  margin-right: -16rpx;
+  margin-right: 0;
+  box-sizing: border-box;
 }
 .body { padding: $sp-5 $sp-6; }
 
 .group-card { padding: $pad-card; margin-bottom: $sp-4; }
 .group-title {
   font-size: $fs-body;
-  font-weight: 700;
-  color: $text-main;
+  font-weight: 800;
+  color: var(--text-main, $text-main);
   margin-bottom: $sp-4;
 }
 .grid {
   display: flex;
   flex-wrap: wrap;
-  gap: $sp-3;
+  align-items: center;
+  gap: 16rpx;
 }
 .grid-item {
-  width: calc((100% - 32rpx) / 3);
+  width: auto;
+  min-height: 68rpx;
   box-sizing: border-box;
-  background: $line;
-  border-radius: $radius-chip;
-  padding: 22rpx 12rpx;
-  display: flex;
-  flex-direction: column;
+  background: var(--card-soft, $line);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
+  border-radius: 999rpx;
+  padding: 0 24rpx;
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  white-space: nowrap;
 }
 .gi-main {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
+  gap: 10rpx;
   min-width: 0;
 }
 .dot {
-  width: 18rpx;
-  height: 18rpx;
+  width: 16rpx;
+  height: 16rpx;
   border-radius: 50%;
-  margin-bottom: 10rpx;
+  margin-bottom: 0;
   flex-shrink: 0;
 }
 .gi-name {
   font-size: $fs-sub;
-  color: $text-main;
-  text-align: center;
+  color: var(--text-main, $text-main);
+  text-align: left;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 100%;
+  max-width: 240rpx;
 }
 .gi-ops {
   display: flex;
   align-items: center;
-  gap: $sp-4;
-  margin-top: $sp-3;
+  gap: 14rpx;
+  margin-top: 0;
+  flex-shrink: 0;
 }
-.op { font-size: $fs-caption; color: $text-sub; }
-.op.danger { color: $expense; }
+.op { font-size: $fs-caption; color: var(--text-sub, $text-sub); white-space: nowrap; }
+.op.danger { color: var(--danger, $expense); }
 .add-item {
-  border: 2rpx dashed $line;
+  border: 2rpx dashed var(--line, $line);
   background: transparent;
-  justify-content: center;
-  min-height: 108rpx;
+  flex-direction: row;
+  gap: 8rpx;
 }
-.add-plus { font-size: $fs-title; color: $brand; line-height: 1; }
-.add-label { font-size: $fs-caption; color: $brand; margin-top: 6rpx; }
+.add-plus { font-size: $fs-body; color: var(--brand-text, $brand); line-height: 1; }
+.add-label { font-size: $fs-caption; color: var(--brand-text, $brand); margin-top: 0; }
 .group-empty {
   width: 100%;
   font-size: $fs-sub;
-  color: $text-muted;
+  color: var(--text-muted, $text-muted);
   padding: $sp-3 0;
 }
 .tip {
   font-size: $fs-caption;
-  color: $text-muted;
+  color: var(--text-muted, $text-muted);
   line-height: 1.7;
   padding: $sp-1 $sp-1;
 }
@@ -276,27 +294,34 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 56rpx;
+  padding: 48rpx 40rpx;
+  overflow-y: auto;
 }
 .editor-card {
   width: 100%;
-  background: $card;
+  max-width: 420px;
+  max-height: 86vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--card, $card);
+  border: var(--stroke-w, 0rpx) solid var(--stroke, transparent);
   border-radius: 28rpx;
   padding: 40rpx 36rpx;
 }
-.ec-title { font-size: $fs-title; font-weight: 700; text-align: center; color: $text-main; }
+.ec-title { font-size: $fs-title; font-weight: 700; text-align: center; color: var(--text-main, $text-main); }
 .ec-input {
   width: 100%;
+  box-sizing: border-box;
   height: 88rpx;
   line-height: 88rpx;
-  background: $line-soft;
+  background: var(--line-soft, $line-soft);
   border-radius: $radius-chip;
   padding: 0 $sp-5;
   font-size: $fs-body;
-  color: $text-main;
+  color: var(--text-main, $text-main);
   margin-top: $sp-6;
 }
-.ec-ph { color: $text-muted; }
+.ec-ph { color: var(--text-muted, $text-muted); }
 .ec-btns { display: flex; gap: $sp-4; margin-top: 36rpx; }
 .ec-btn {
   flex: 1;
@@ -305,7 +330,7 @@ export default {
   border-radius: $radius-pill;
   font-size: $fs-action;
   font-weight: 600;
-  &.cancel { background: $line; color: $text-sub; }
-  &.ok { background: $brand; color: #fff; }
+  &.cancel { background: var(--line, $line); color: var(--text-sub, $text-sub); }
+  &.ok { background: var(--primary-btn-bg, $brand); color: var(--primary-btn-text, #fff); }
 }
 </style>
