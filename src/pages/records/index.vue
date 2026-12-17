@@ -34,6 +34,7 @@
         <template v-else>
           <view class="sc-label">{{ active === 'expense' ? '本月支出' : '本月收入' }}</view>
           <view class="sc-num amount">¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : monthIncomeTotal) }}</view>
+          <view class="sh-balance-line">本月结余 {{ balanceText }}</view>
         </template>
       </view>
       <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
@@ -235,6 +236,10 @@ export default {
     },
     monthIncomeTotal() {
       return this.monthIncomes.reduce((n, it) => n + Number(it.amount || 0), 0)
+    },
+    balanceText() {
+      const diff = this.monthIncomeTotal - this.monthExpenseTotal
+      return diff < 0 ? '-¥' + fmtMoney(Math.abs(diff)) : '¥' + fmtMoney(diff)
     },
     expenseGroups() {
       return this.groupBy(this.monthExpenses, 'expenseDate', 'createdAt', 'expense')
@@ -554,7 +559,8 @@ export default {
   white-space: nowrap;
 }
 .theme-a .sc-num { color: #ffffff; }
-.sh-wish-meta {
+.sh-wish-meta,
+.sh-balance-line {
   margin-top: 14rpx;
   font-size: 22rpx;
   font-weight: 700;
