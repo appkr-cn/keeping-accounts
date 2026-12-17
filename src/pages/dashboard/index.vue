@@ -159,9 +159,6 @@
 // #ifdef H5
 import { store, loadAll, requireLogin } from '@/h5/store.h5.js'
 // #endif
-// #ifdef MP-WEIXIN
-import { store, loadAll, requireLogin } from '@/mp/store.mp.js'
-// #endif
 import { metaMaps } from '@/shared/config.js'
 import { ledgerHasSampleData } from '@/shared/state.js'
 import { getNav } from '@/shared/nav.js'

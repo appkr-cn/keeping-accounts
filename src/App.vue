@@ -1,7 +1,4 @@
 <script>
-// #ifdef MP-WEIXIN
-import { initCloud } from '@/mp/api/index.mp.js'
-// #endif
 import { applyTabBar, themeState } from '@/shared/theme.js'
 // #ifdef H5
 import { bootLoad } from '@/h5/store.h5.js'
@@ -13,13 +10,6 @@ export default {
     try {
       applyTabBar(themeState.current)
     } catch (e) {}
-    // #ifdef MP-WEIXIN
-    try {
-      initCloud()
-    } catch (e) {
-      console.error('云开发初始化失败', e)
-    }
-    // #endif
     // H5 本地账本：启动即加载一次，避免首页首屏空白
     // #ifdef H5
     try {

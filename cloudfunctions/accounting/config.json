@@ -1,8 +1,0 @@
-{
-  "timeout": 30,
-  "permissions": {
-    "openapi": [
-      "ocr.printedText"
-    ]
-  }
-}

@@ -2,7 +2,7 @@
 
 ## 0. 一句话定位
 
-uni-app(Vue3) + Vite 记账应用：H5 端为本地免登录账本，微信小程序端为云端账本；个人项目，单主干 `main` 开发。
+uni-app(Vue3) + Vite 记账应用：`main` 只维护 H5 版本；微信小程序在 `mp/weixin` 分支，抖音小程序预留在 `mp/douyin` 分支。个人项目，公共业务以 `main` 为主干。
 
 典型场景：记一笔收支、翻看历史账单、查看分类与愿望储蓄。
 
@@ -10,7 +10,7 @@ uni-app(Vue3) + Vite 记账应用：H5 端为本地免登录账本，微信小�
 
 **每次改完必须先自测、跑通受影响的功能，再回复。** 不允许在这些状态下说「完成」：
 
-- 两端构建不通过（`build:h5`、`build:mp-weixin` 未输出 `DONE Build complete`）
+- 当前分支的构建不通过（`main` 跑 `build:h5`，`mp/weixin` 跑 `build:mp-weixin`，均须输出 `DONE Build complete`）
 - 服务起不来、接口报错、页面白屏
 - 改的交互没有实际点过
 - 只改了代码没构建
@@ -26,7 +26,7 @@ uni-app(Vue3) + Vite 记账应用：H5 端为本地免登录账本，微信小�
 
 ## 3. 自测流程
 
-1. **构建**：`npm run build:h5`、`npm run build:mp-weixin` 都必须输出 `DONE Build complete`。
+1. **构建**：`main` 上 `npm run build:h5` 必须输出 `DONE Build complete`；平台分支验证对应平台的构建命令。
 2. **接口冒烟**：后端起 `npm run server:dev`，curl `/api/health`、`/api/all`，确认返回结构完整。
 3. **主流程**：记一笔（支出 / 收入）→ 记录页查看 / 编辑 / 删除 → 我的页统计；愿望攒钱绑定来源账户并扣减余额。
 4. **端隔离回归**：H5 产物不混入云端模块，小程序云端链路不被改动；余额、信用卡、愿望统计不被破坏。
@@ -46,18 +46,20 @@ uni-app(Vue3) + Vite 记账应用：H5 端为本地免登录账本，微信小�
 
 | 层 | 目录 | 说明 |
 |---|---|---|
-| 前端 | `src/` | uni-app(Vue3) + Vite；H5 dev 在 5102，小程序产物 `dist/build/mp-weixin` |
+| 前端 | `src/` | uni-app(Vue3) + Vite；`main` 只保留 H5，H5 dev 在 5102 |
 | 后端 | `server/src/` | Express + better-sqlite3，dev 在 3102，数据落 `server/data` |
-| 云函数 | `cloudfunctions/` | 小程序云端后端（仅 MP 端），云函数名 `accounting` |
+| 平台分支 | `mp/weixin` | 微信小程序适配代码与 `cloudfunctions/` 仅存在于该分支 |
 | 部署 | `deploy/` | 发布与同步脚本（`release.mjs` / `ship.mjs`）；真实配置 `host.json` 不入库，示例模板存母版 `_shipkit/deploy/host.example.json` |
 
 ```
 src/
 ├── pages/            dashboard / records / mine / settings/taxonomy
 ├── components/       record-dialog（记账弹窗）、category-stack（分类占比条）
-├── shared/           config 字典种子、nav 导航适配、state 两端共用
+├── shared/           config 字典种子、nav 导航适配、state H5 共用
 ├── h5/               store / api / db 本地仓储 / ocr 识别（.h5.js）
-└── mp/               store / api / meta / ocr 云端链路（.mp.js）
+└── static/           静态资源
+
+（微信小程序专属的 src/mp/ 与 cloudfunctions/ 只在 mp/weixin 分支维护）
 
 server/src/
 ├── db.js             SQLite 连接、表结构、字段映射、示例种子
@@ -70,8 +72,6 @@ server/src/
 ```bash
 npm run dev:h5          # H5 本地开发，端口 5102
 npm run build:h5        # H5 生产构建，产物 dist/build/h5
-npm run dev:mp-weixin   # 小程序开发预览
-npm run build:mp-weixin # 小程序生产构建，产物 dist/build/mp-weixin
 npm run server:dev      # 本地后端 3102（--watch）
 npm run release       # 发版：构建通过 → 升版本 → 冻结 CHANGELOG → commit + tag → push --follow-tags → 同步服务器
 npm run push          # 快照交付：构建 → 要点记入未发布段 → chore 提交推 GitHub（不升版本、不打 tag）→ 同步服务器
@@ -99,10 +99,10 @@ npm run ship:server     # 构建 + 推前端与后端到服务器并重启（不
 - **落地方式**：主题令牌定义在 `src/App.vue` 的 `.theme-a` / `.theme-b` CSS 变量里；每个页面根节点绑定 `:class="'theme-' + theme"`（数据来自 `src/shared/theme.js` 的 `themeState.current`），组件样式统一写 `var(--token, $fallback)`，不再写死色值；`src/uni.scss` 保留为基础尺度令牌与兜底值。
 - **主题状态**：`src/shared/theme.js` 维护 `themeState`（`'a' | 'b'`），`setTheme()` 负责持久化（storage key `keeping_theme`）并调用 `uni.setTabBarStyle` 同步底部导航配色；切换入口固定在首页顶部胶囊与「我的」页「界面风格」分段开关，两处联动。
 - **切换口径**：主题只影响展示层（颜色、圆角、描边、阴影、图标底色、tabBar 色），不得改动账本数据、统计口径与接口；首页按参考稿重排（Hero 主卡 + 账户余额 + 快捷分类 + 最近记录 + 支出分类占比 + 近 7 天支出 + 主题专属底部条），数据字段全部来自现有 `store`。
-- **底部导航**：H5 端由 `src/components/app-tabbar.vue` 自绘并跟随主题（A：白底 + 顶部细线 + 柔蓝上阴影，选中项为蓝色胶囊底白图标 + 蓝字；B：奶白底 + 3rpx 黑描边 + 硬阴影，选中项为黄色贴纸方块 + 黑字），原生 `tabBar` 在 H5 隐藏；小程序端继续走原生 tabBar（不改动）。
+- **底部导航**：H5 端由 `src/components/app-tabbar.vue` 自绘并跟随主题（A：白底 + 顶部细线 + 柔蓝上阴影，选中项为蓝色胶囊底白图标 + 蓝字；B：奶白底 + 3rpx 黑描边 + 硬阴影，选中项为黄色贴纸方块 + 黑字），原生 `tabBar` 在 H5 隐藏。
 - **图标与辅助**：分类/来源 emoji 统一用 `catIcon(name, key)`，浅彩/贴纸底色统一用 `catTone(index, theme)` / `catToneByKey(key, theme)`，千分位金额用 `fmtMoney()`，不要在页面里各写一份映射。
 - **基线约定**：内容区与底部导航限宽 `480px` 居中，宽屏两侧只留背景，不做横版自适应；文字字号、间距优先沿用 `src/uni.scss` 的 `$fs-*` / `$sp-*` 令牌。
-- **【受保护区】**：`src/mp/**`、`cloudfunctions/**` 小程序云端链路暂不改动；小程序专属界面样式待改版统一收敛。改动前必须先说明影响范围。
+- **【分支边界】**：`main` 只保留 H5 代码；微信小程序专属的 `src/mp/**`、`cloudfunctions/**` 与 `MP-WEIXIN` 条件编译块只在 `mp/weixin` 分支维护，不要带回 `main`。
 - 内容差异靠 props / 数据驱动，禁止因为文案不同复制一个组件。
 
 ## 8. 测试与回归
@@ -159,9 +159,9 @@ npm run ship:server     # 构建 + 推前端与后端到服务器并重启（不
 | 现象 | 原因 | 正确做法 |
 |---|---|---|
 | 改了 `config.local.js`，识别仍报未配置 | Vite 启动时读取配置，热更新不重载本地配置 | 重启 H5 dev server 后再验证 |
-| H5 包里出现云端调用 / 头像选择 | 未用条件编译隔离，云端模块被打进 H5 产物 | 云端 import 包入 `#ifdef MP-WEIXIN`，H5 用 `recognize.h5.js` / `local-db.h5.js` |
+| H5 包里出现云端调用 / 头像选择 | 微信小程序代码被混入 `main` | `main` 不保留 `src/mp` / `cloudfunctions`，平台差异只在对应分支维护 |
 | 方舟返回 400 ClosedEndpoint 或 404 ModelNotOpen | 模型接入点已关闭 / 未开通 / 模型名失效 | 查方舟可用模型列表，换账号已开通的模型 ID |
-| 小程序端样式 / 行为被本次改动影响 | 改动越过条件编译，动到 MP 分支 | 受保护区改动前先说明，MP 链路保持原样 |
+| 小程序端样式 / 行为被本次改动影响 | 把平台分支改动反向合回 main，或合并时覆盖了 MP 条件编译块 | 公共改动先提交 main，再合入 `mp/weixin`；平台分支不反向合并 |
 | 底部导航不可见 | 外层 fixed 容器加了 `transform`，成为内层 fixed 的包含块，内层塌缩 | 外层不用 transform 居中，内层限宽 480px + `margin:0 auto` |
 | 根 `package.json` 加 `type:module` 后 uni 插件报错 | 破坏 uni 插件 CJS 加载 | 根 `package.json` 不加 `type:module`，后端按 ESM 解析即可 |
 
@@ -170,9 +170,9 @@ npm run ship:server     # 构建 + 推前端与后端到服务器并重启（不
 | 词 | 含义 |
 |---|---|
 | H5 本地账本 | 浏览器端运行的免登录账本，数据存本机浏览器本地存储 |
-| MP 微信小程序 | 微信小程序端，走云开发云函数与云端数据 |
-| 云函数 | 小程序云端后端逻辑，位于 `cloudfunctions/accounting` |
-| 条件编译 | 用 `#ifdef H5` / `#ifdef MP-WEIXIN` 在编译期按端裁剪代码 |
+| MP 微信小程序 | 微信小程序端，走云开发云函数与云端数据，代码在 `mp/weixin` 分支 |
+| 云函数 | 小程序云端后端逻辑，位于 `cloudfunctions/accounting`（仅 `mp/weixin` 分支） |
+| 条件编译 | 用 `#ifdef H5` / `#ifdef MP-WEIXIN` 在编译期按端裁剪代码；MP 块只在平台分支保留 |
 | 设计令牌 | 集中定义的颜色 / 文字色 / 圆角 / 字号 / 间距等值，见 `src/uni.scss` |
 
 ---
