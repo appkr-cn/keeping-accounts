@@ -139,7 +139,7 @@
         <view class="guest-name">来上亿笔</view>
         <view class="guest-desc">记好每一笔，奔向一个亿</view>
         <button class="wx-login-btn" @tap="openLogin">
-          <text class="wx-icon">{{ platformIcon }}</text> {{ platformName }}登录
+          {{ platformName }}登录
         </button>
         <view class="mock-tip">当前为示例数据，登录后同步你的专属账本</view>
       </view>
@@ -547,7 +547,6 @@ export default {
   computed: {
     theme() { return themeState.current },
     platformName() { return getPlatformName() },
-    platformIcon() { return getPlatformName() === '抖音' ? '抖' : '微' },
     user() {
       return this.store.user || {}
     },
@@ -975,18 +974,6 @@ export default {
   align-items: center;
   justify-content: center;
   &::after { border: none; }
-}
-.wx-icon {
-  display: inline-block;
-  width: 44rpx;
-  height: 44rpx;
-  line-height: 44rpx;
-  text-align: center;
-  border-radius: 50%;
-  background: #fff;
-  color: #07c160;
-  font-weight: 700;
-  margin-right: $sp-3;
 }
 .mock-tip {
   margin-top: $sp-6;
