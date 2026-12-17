@@ -23,7 +23,10 @@ export const store = reactive({
   // 总余额
   totalBalance: '0.00',
   // 首页与记录页共享的当前月份（YYYY-MM）
-  recordsYm: ''
+  recordsYm: '',
+  // 首页跳转记录页时携带的视图与分类（消费后清空）
+  recordsView: '',
+  recordsCategory: ''
 })
 
 export function applyData(d) {
