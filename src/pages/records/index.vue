@@ -203,7 +203,7 @@
           <view class="stats-title">支出类别排行</view>
         </view>
         <view class="rank-list">
-          <view v-for="it in statsRanking" :key="it.key" class="rank-row">
+          <view v-for="it in statsRanking" :key="it.key" class="rank-row" @tap="openCategory(it)">
             <view class="rank-ico" :style="{ background: toneFromCat(it.key) }">{{ it.icon }}</view>
             <view class="rank-main">
               <view class="rank-top">
@@ -421,6 +421,11 @@ export default {
   methods: {
     fmt: (v) => Number(v || 0).toFixed(2),
     fmtMoney,
+    openCategory(it) {
+      uni.navigateTo({
+        url: `/pages/category-detail/index?ym=${this.activeYm}&category=${it.key}`
+      })
+    },
     catIcon,
     catTone,
     catToneByKey,
