@@ -641,7 +641,7 @@ export default {
   color: var(--text-sub, $text-sub);
   margin-top: 4rpx;
 }
-.month-arrows { display: flex; gap: 16rpx; }
+.month-arrows { display: flex; gap: 16rpx; justify-self: end; }
 .ma-btn {
   width: 56rpx;
   height: 56rpx;
