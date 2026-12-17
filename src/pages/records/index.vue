@@ -188,11 +188,8 @@ import { getNav } from '@/shared/nav.js'
 import { themeState, catIcon, catTone, catToneByKey, fmtMoney } from '@/shared/theme.js'
 import AppTabbar from '@/components/app-tabbar.vue'
 
-const components = { RecordDialog }
-components.AppTabbar = AppTabbar
-
 export default {
-  components,
+  components: { RecordDialog, AppTabbar },
   data() {
     return {
       store,

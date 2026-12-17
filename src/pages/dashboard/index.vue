@@ -167,9 +167,6 @@ import {
 import RecordDialog from '@/components/record-dialog.vue'
 import AppTabbar from '@/components/app-tabbar.vue'
 
-const components = { RecordDialog }
-components.AppTabbar = AppTabbar
-
 const AMT_DARK_A = ['#2f7ad6', '#c2811f', '#7a5cd6', '#2f9e63', '#c94f8a', '#2090a6']
 
 // 分类外框底色：与堆叠图同源取分类色，A 用半透明浅底，B 与白色混合成奶油浅底
@@ -188,7 +185,7 @@ function toneFromColor(hex, isB) {
 }
 
 export default {
-  components,
+  components: { RecordDialog, AppTabbar },
   data() {
     return {
       store,
