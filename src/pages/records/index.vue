@@ -22,12 +22,19 @@
       </view>
     </view>
 
-    <!-- 当月汇总大卡：按支出 / 收入标签切换，仅展示当前标签对应金额 -->
-    <view v-if="active !== 'wish'" class="sum-hero" :class="'is-' + active">
+    <!-- 当月汇总大卡：按当前标签展示支出 / 收入 / 愿望数据 -->
+    <view class="sum-hero" :class="'is-' + active">
       <view class="sh-glow"></view>
       <view class="sh-main">
-        <view class="sc-label">{{ active === 'expense' ? '本月支出' : '本月收入' }}</view>
-        <view class="sc-num amount">¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : monthIncomeTotal) }}</view>
+        <template v-if="active === 'wish'">
+          <view class="sc-label">愿望已存</view>
+          <view class="sc-num amount">¥{{ fmtMoney(wishSavedTotal) }}</view>
+          <view class="sh-wish-meta">共 {{ wishCount }} 个 · 达成 {{ wishDoneCount }} 个 · 总进度 {{ wishProgress }}%</view>
+        </template>
+        <template v-else>
+          <view class="sc-label">{{ active === 'expense' ? '本月支出' : '本月收入' }}</view>
+          <view class="sc-num amount">¥{{ fmtMoney(active === 'expense' ? monthExpenseTotal : monthIncomeTotal) }}</view>
+        </template>
       </view>
       <image class="sh-mascot" src="/static/mascot-dog.png" mode="aspectFit" />
     </view>
@@ -245,6 +252,23 @@ export default {
     },
     currentTargets() {
       return this.store.wishes
+    },
+    wishCount() {
+      return this.currentTargets.length
+    },
+    wishSavedTotal() {
+      return this.currentTargets.reduce((n, w) => n + Number(w.savedAmount || 0), 0)
+    },
+    wishTargetTotal() {
+      return this.currentTargets.reduce((n, w) => n + Number(w.targetAmount || 0), 0)
+    },
+    wishDoneCount() {
+      return this.currentTargets.filter((w) => this.pct(w) >= 100).length
+    },
+    wishProgress() {
+      const total = this.wishTargetTotal
+      if (total <= 0) return 0
+      return Math.min(100, Math.round((this.wishSavedTotal / total) * 100))
     }
   },  onLoad() {
     const nav = getNav()
@@ -521,8 +545,10 @@ export default {
 }
 .sum-hero.is-expense .sc-label { color: #ef4444; }
 .sum-hero.is-income .sc-label { color: #22c55e; }
+.sum-hero.is-wish .sc-label { color: #3b82f6; }
 .theme-a .sum-hero .sc-label { color: #ffffff; }
 .theme-b .sc-label { background: rgba(255, 244, 214, 0.85); }
+.theme-b .sum-hero.is-wish .sc-label { color: #2b2b2b; }
 .sc-num {
   margin-top: 24rpx;
   font-size: 56rpx;
@@ -533,6 +559,14 @@ export default {
   white-space: nowrap;
 }
 .theme-a .sc-num { color: #ffffff; }
+.sh-wish-meta {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--hero-sub, rgba(255, 255, 255, 0.86));
+  white-space: nowrap;
+}
 .sh-mascot {
   position: absolute;
   right: 16rpx;
